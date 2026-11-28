@@ -66,6 +66,7 @@ import { motionAt } from './motion';
 import { InstructionLine } from './InstructionLine';
 import { PauseScreen } from './PauseScreen';
 import { PlayArea } from './PlayArea';
+import { DwellRing, dwellRingsOf } from './DwellRing';
 
 /** The play area is 16:9, as the playground's is. The scene's aspect and the pointer's aspect are both this. */
 const ASPECT = 16 / 9;
@@ -458,6 +459,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   const inRound = state !== null && state.session.phase === 'PLAYING' && state.stage?.kind === 'whisper';
   const env = envRef.current;
   const targets = state !== null && env !== null ? drawnTargetsOf(state, env.reach.frame, state.view.interaction) : [];
+  // The dwell rings sit at the markers' centres, so they follow the head view the markers follow (Req 17.15).
+  const rings = state !== null ? dwellRingsOf(state.dwell, targets) : [];
   const required = state === null || ended ? null : requiredLineOf(state);
   return (
     <main
@@ -513,6 +516,9 @@ export function GardenStage(props: GardenStageProps): ReactElement {
             />
           ),
         )}
+        {rings.map((ring) => (
+          <DwellRing key={ring.id} id={ring.id} centre={ring.centre} radius={ring.radius} progress={ring.progress} aspect={ASPECT} />
+        ))}
       </PlayArea>
       {ended ? <EndCard onExit={leave} /> : null}
       {paused ? (
