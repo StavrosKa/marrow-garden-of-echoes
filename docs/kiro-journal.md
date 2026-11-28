@@ -2401,5 +2401,36 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - No deploy was run by hand. The deploys came from the workflow on each push.
 - Est. Credits Used: not measured in this session, so it is not given here.
 - Elapsed time: about 25 min for this turn, estimated from the clock (22:27 to 22:50 local).
+## 2026-11-28 - garden-level follow-up: the Home line and the dwell ring
+- Scope: a UX follow-up with its own entry. Garden-level stays closed (tasks 1 to 12 ticked, 11.8 deferred). No task was changed.
+- Commits, each pushed to origin main, each with its Pages deploy run passed (`gh run watch`): the Home line `5146728` (run 46188056687); the dwell ring `83a6431` (run 46190507970); this entry.
+- Choice: the owner chose option 2, a DOM/SVG overlay in the app, over a progress ring in the Scene Manager. The Scene Manager has no progress ring, and adding one needs a change in packages/world-view/src/pixi, which was not approved. Nothing in packages/ changed.
+- Copy: `home.how` = "Hold still on a target to choose it." (8 words, no number). It is one new row of the Requirement 14 table, the only edit to requirements.md, so the table has 34 rows. The copy test's row count moved from 33 to 34.
+- Home: one line under the buttons, in `--marrow-color-text` on `--marrow-color-bg`. That pair was already tested in theme.contrast.test.ts, and it passes.
+- Ring: a `DwellRing` SVG in the play area, aria-hidden, with no text and `pointer-events: none`. It sits at the drawn centre the DOM markers use (from targetScreen), so the head view offset moves it with the target. Its radius is the drawn radius plus 0.01 of the play-area height. The arc is `lanternWarm` over a grey track, and it fills with `dwellView(...).progress`.
+- Ring rule (`dwellRingsOf`): a ring shows while a pointer owns the target and both the outside and invalid timers are 0. The ring hides on the frame the hand leaves, because the dwell freezes progress while the hand is outside (requirement 17.7). If the hand returns within the outside window, the same hold resumes and the ring comes back.
+- Look: the track is `grey7` at 30%. Art-and-motion.md names `bone` for the track, but `bone` is not in theme.ts, and theme.ts is outside the allowed files. The ring has no animation class in either motion setting. No pulse was specified, so Full motion has none either.
+- Hit areas and timing: the ring only reads the dwell state. It writes nothing and changes no hit area. The stage test checks that the progress steps one frame of dwellMs per frame, and the lantern lights on the frame that reaches dwellMs.
+- Files:
+  - apps/garden-of-echoes/src/copy/garden.ts, copy/copy.test.ts
+  - .kiro/specs/garden-level/requirements.md (one table row)
+  - ui/Home.tsx, ui/Home.test.tsx, ui/setup.css
+  - ui/DwellRing.tsx (new), ui/GardenStage.tsx, ui/GardenStage.ring.test.tsx (new)
+  - docs/kiro-journal.md
+  - Not changed: packages/, session/stageDriver.ts, stages/*.
+- Tests:
+  - Home: 8 tests, including the line and its position after the buttons.
+  - Copy: 10 tests. Contrast: 2 tests. All pass.
+  - Ring, on fake frames: 9 tests. Covers the rise per frame, the disappearance on completion and on leaving, the return, the DOM attributes and the marker centre, the timing, Reduced motion, and the pure rule.
+  - Full suite, second run: 158 files, 1913 tests, all passed. The first run failed four tests under load: a dwell property test in packages/marrow, `glide` and `travelLevels` in packages/world-view, and the GardenStage pause test. Each passed when run alone, and the second full run passed. This is the same load timeout the 12.x entry records.
+  - Typecheck and lint passed before each push.
+  - `npm run test:e2e -- --workers=1`: 26 passed, in 6.3 min.
+  - No mutation checks, as asked.
+- Open items:
+  1. Full motion has no pulse. If the owner wants one, it is a new decision with its own Reduced behaviour.
+  2. The track uses `grey7` as a stand-in for `bone`. When the theme gains `bone`, the track should switch to it.
+  3. The ring is a DOM layer above the canvas, so a target's art cannot draw over it. This is the trade-off of option 2.
+- Est. Credits Used: not measured in this session, so it is not given here.
+- Elapsed time: about 35 min for this turn, estimated from the clock (about 22:45 to about 23:20 local).
 
 
