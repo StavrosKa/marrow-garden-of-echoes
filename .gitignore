@@ -31,3 +31,7 @@ desktop.ini
 .idea/
 *.swp
 *.suo
+# Local agent skills (Higgsfield), installed per machine
+.agents/
+.claude/
+skills-lock.json
