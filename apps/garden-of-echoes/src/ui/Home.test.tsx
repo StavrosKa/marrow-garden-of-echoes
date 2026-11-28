@@ -54,6 +54,16 @@ describe('Home (requirements 3.1 to 3.3, 24.1)', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
+  it('shows the one quiet line under the buttons, and it names no number of seconds', () => {
+    render(<Home onStart={() => undefined} onTryWithout={() => undefined} />);
+    const line = screen.getByText(GARDEN_COPY.home.how);
+    expect(line.tagName).toBe('P');
+    expect(GARDEN_COPY.home.how).toBe('Hold still on a target to choose it.');
+    expect(GARDEN_COPY.home.how).not.toMatch(/\d/);
+    expect(line.compareDocumentPosition(screen.getByRole('button', { name: GARDEN_COPY.home.start }))).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    );
+  });
   it('3.5 24.1: Enter activates the focused Start button', async () => {
     const onStart = vi.fn();
     const user = userEvent.setup();

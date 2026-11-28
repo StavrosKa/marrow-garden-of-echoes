@@ -231,6 +231,7 @@ Steering references in this document:
 |---|---|
 | `home.start` | Start |
 | `home.noCamera` | Try without camera |
+| `home.how` | Hold still on a target to choose it. |
 | `camera.why` | The camera follows your hands and head. Video stays on this device and is never recorded or sent anywhere. |
 | `label.simulated` | Simulated input |
 | `calibrate.edge` | Reach ends where the camera's view ends. |

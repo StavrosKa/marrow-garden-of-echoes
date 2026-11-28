@@ -3,7 +3,7 @@
 // after the owner approves it. Strings only, no logic, except the two helpers that read the keys.
 
 export const GARDEN_COPY = {
-  home: { start: 'Start', noCamera: 'Try without camera' },
+  home: { start: 'Start', noCamera: 'Try without camera', how: 'Hold still on a target to choose it.' },
   camera: { why: 'The camera follows your hands and head. Video stays on this device and is never recorded or sent anywhere.' },
   label: { simulated: 'Simulated input' },
   calibrate: { edge: "Reach ends where the camera's view ends." },

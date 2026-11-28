@@ -24,6 +24,7 @@ export function Home({ onStart, onTryWithout }: HomeProps): ReactElement {
           {GARDEN_COPY.home.noCamera}
         </button>
       </div>
+      <p className="garden-how">{GARDEN_COPY.home.how}</p>
     </main>
   );
 }

@@ -18,8 +18,8 @@ const MAX_INSTRUCTION_WORDS = 8;
 // The word limit of Requirement 14.2: every line is about eight words or fewer, one instruction at a time. This is the
 // named constant that the garden copy checks use; it is the approved exception to the no-literals rule.
 const COPY_MAX_WORDS = 8;
-// The rows of the Requirement 14 table (14.4): 33 keys. The garden copy must hold exactly these keys.
-const REQUIREMENT_14_ROWS = 33;
+// The rows of the Requirement 14 table (14.4): 34 keys. The garden copy must hold exactly these keys.
+const REQUIREMENT_14_ROWS = 34;
 // Strings of gardenMarrowCopy: MarrowCopy has 50 string fields (design 2.11).
 const MARROW_COPY_STRINGS = 50;
 // The camera explanation may run longer (Req 14.2). camera.explanation in marrow/react is the same text.

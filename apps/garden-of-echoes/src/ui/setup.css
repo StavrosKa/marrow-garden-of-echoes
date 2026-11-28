@@ -29,6 +29,12 @@
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+/* The one quiet line under the buttons: the theme text colour, 16 px or more (Req 24.3). */
+.garden-how {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--marrow-color-text);
+}
 
 .garden-button {
   min-height: 2.75rem;
