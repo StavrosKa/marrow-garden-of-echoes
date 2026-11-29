@@ -2535,4 +2535,16 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
   - `npm run test:e2e`: one full run gave 20 passed and 6 failed. The failures: four in `lantern-frame.spec.ts` (the tall-window frame test, the head-offset test, and the Whisper Glade arrival, both the full-motion and the Reduced-motion cases), `playground-simulated.spec.ts` "(b)", and `playground-production.spec.ts`. The production test passes alone (2 of 2). `lantern-frame.spec.ts` with `playground-simulated.spec.ts` alone and one worker: 12 passed and 1 failed (the Reduced-motion arrival), and that test passes alone, 2 of 2. The e2e suite is timing-sensitive under parallel load, and the same class of failure was recorded at HEAD in 13.1 and 13.2. A full serial e2e run was not done.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 
+## 2026-11-29 - garden-level task 13.4, head view with camera input (the deferred 11.8)
+
+- Kiro feature used: spec task execution (model: Claude Haiku 5.5, Medium), task 13.4 only. Commit: "Head view with camera input (13.4)". This is the last sub-task of task 13. The 13.3 entry above holds the stage's camera path.
+- What it does: in camera mode the head offset comes from `stepInputFrame`, which runs marrow's `stepHeadView` in camera mode on the presence clock. The neutral nose and shoulder width come from the calibration result (`calibration.result.head`). The offset takes the same path as 11.7: the stage scales it by the motion level and passes it to the view lock. A skipped head view makes `neutral` null, and marrow's `stepHeadView` then gives (0, 0), so the stage gets (0, 0). No new code was needed for this sub-task. This commit adds its tests.
+- Tests: `session/inputFrame.test.ts` (new, 4 cases, pure, with a calibrated state built from a fixture result):
+  - a nose moved to the camera's left moves the offset to the screen's right, and moved to the right it reverses (the mirror: marrow-input 9.2);
+  - a nose at its neutral place gives (0, 0);
+  - a skipped head view gives (0, 0) whatever the nose does, with no -0;
+  - a nose that is lost fades the offset to (0, 0) within headEaseToCentreMs of presence time.
+- Gates: this commit changes no code, so it has the same code as the 13.3 commit above. For that code, `npm run typecheck` and `npm run lint` were rerun here (see below). The unit suite (163 files, 1947 tests) and the e2e suite ran on the same code in the 13.3 gates.
+- Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
+
 
