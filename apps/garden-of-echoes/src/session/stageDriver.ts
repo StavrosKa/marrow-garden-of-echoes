@@ -112,6 +112,11 @@ export interface GardenState {
   readonly rng: Rng;
   /** The head view: the live offset, and the offset the interaction layer uses (garden-level 11.7, steering 8). */
   readonly view: ViewState;
+  /**
+   * The next lantern waits: it shares its point with the lit one, and a valid pointer is inside that point's circle (garden-
+   * level 10.5, commit A). It is set on each frame, before the dwell, from the frame's pointers.
+   */
+  readonly lanternGate: boolean;
 }
 
 /**
@@ -256,6 +261,7 @@ export function createGarden(segments: JourneySegments, seed: number = DEFAULT_S
     rounds: 0,
     rng: seedRng(seed),
     view: createView(),
+    lanternGate: false,
   };
 }
 
@@ -424,11 +430,57 @@ function placePath(env: GardenEnv, state: GardenState, effects: GardenEffect[]):
   return { ...state, placed, rounds };
 }
 
+/**
+ * Whether the next lantern waits (garden-level 10.5, commit A). A reused point is one that the next lantern shares with the
+ * lit one. There the next lantern activates only after no valid pointer is inside the circle of that point, so a hand that
+ * holds still never lights it. The circle is the one the hit test uses, at the head view of the frame.
+ */
+function lanternGateOf(state: GardenState, pointers: readonly PointerInput[], frame: ProjectionFrame, head: Vec2): boolean {
+  const stage = state.stage;
+  const placed = state.placed;
+  if (stage === null || stage.kind !== 'lantern' || placed === null) return false;
+  const next = stage.rule.next;
+  const litPoint = placed.points[next - 1];
+  if (next < 1 || litPoint === undefined || placed.points[next] !== litPoint) return false;
+  const screen = targetScreen(litPoint, placed.snapshot.radius, viewOf(state.session, head), frame, WORLD_TUNING);
+  if (screen === null) return false;
+  return pointers.some(
+    (pointer) =>
+      pointer.valid && Math.hypot(pointer.pos.x - screen.position.x, pointer.pos.y - screen.position.y) <= screen.radius,
+  );
+}
+
+/**
+ * The lantern indices drawn in a lantern round (commit A). Each point is drawn once: the active lantern first, then the lit
+ * ones, then the rest. So a lantern that reuses a point is drawn as the active one, not under the lit one, and no two drawn
+ * targets share a point.
+ */
+function keptLanternIndices(state: GardenState, active: readonly string[]): Set<number> {
+  const stage = state.stage;
+  const points = state.placed?.points ?? [];
+  if (stage === null || stage.kind !== 'lantern') return new Set();
+  const priority = (index: number): number => (active.includes(targetIdOf(index)) ? 0 : index < stage.rule.next ? 1 : 2);
+  const order = points.map((_, index) => index).sort((a, b) => priority(a) - priority(b) || a - b);
+  const seen = new Set<WorldPoint>();
+  const kept = new Set<number>();
+  for (const index of order) {
+    const point = points[index];
+    if (point === undefined || seen.has(point)) continue;
+    seen.add(point);
+    kept.add(index);
+  }
+  return kept;
+}
+
 /** The ids of the targets that can be selected now (Req 2.7, 5.3, 8.1). Nothing is selectable before travel stops. */
 function activeIdsOf(state: GardenState): string[] {
   const stage = state.stage;
   if (stage === null || !targetsActive(state.session)) return [];
-  if (stage.kind === 'lantern') return activeLanternIds(stage.rule);
+  if (stage.kind === 'lantern') {
+    const ids = activeLanternIds(stage.rule);
+    // A gated lantern is not active: the hand is on the point it reuses (commit A).
+    return state.lanternGate ? ids.filter((id) => id !== targetIdOf(stage.rule.next)) : ids;
+  }
   if (stage.kind === 'whisper') {
     if (stage.rule.path.phase === 'open') return pathTargetsOf(stage.targets).map((target) => target.id);
     const presented = presentedTargetId(stage.rule);
@@ -542,6 +594,9 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
   // view lock holds while a dwell is in progress (steering 8). The hit areas and the dwell use the same offset.
   const live = frame.head ?? CENTRE_HEAD;
   const interaction = interactionHeadOf(state.view, live);
+  // The gate latches: once set on lighting a lantern, it stays on while the hand is still inside the shared circle, and it
+  // clears when the hand has left. Then the next lantern activates and stays active (commit A).
+  next = { ...next, lanternGate: next.lanternGate && lanternGateOf(next, frame.pointers, env.reach.frame, interaction) };
   const dwell = stepDwell(next.dwell, { dt: frame.presenceDt, pointers: frame.pointers, hitAreas: activeHitAreas(next, env.reach.frame, interaction) });
   const activeIds = activeIdsOf(next);
   const dwellActive = activeIds.some((id) => dwellView(dwell.state, id).owner !== null);
@@ -562,6 +617,8 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
     if (step.patch !== null && step.note !== null) {
       effects.push({ kind: 'lanternLit', index: step.patch, note: step.note });
       next = helpStep(next, [{ kind: 'stepCompleted', ...flagsOf(next) }], effects);
+      // A lantern that reuses the point of the one just lit waits while the hand stays on that point (commit A).
+      next = { ...next, lanternGate: lanternGateOf(next, frame.pointers, env.reach.frame, interaction) };
     }
     if (step.completed) {
       next = helpStep(next, [{ kind: 'roundEnded', motorStepAllowed: MOTOR_STEP_ALLOWED, ...flagsOf(next) }], effects);
@@ -622,7 +679,8 @@ export function drawnTargetsOf(state: GardenState, frame: ProjectionFrame, head:
   const radius = state.placed.snapshot.radius;
   if (stage.kind === 'lantern') {
     const active = activeIdsOf(state);
-    return state.placed.points.map((point, index) => {
+    const keep = keptLanternIndices(state, active);
+    return state.placed.points.map((point, index): DrawnTarget => {
       const id = targetIdOf(index);
       const screen = targetScreen(point, radius, view, frame, WORLD_TUNING);
       return {
@@ -634,7 +692,7 @@ export function drawnTargetsOf(state: GardenState, frame: ProjectionFrame, head:
         centre: screen?.position ?? null,
         radius: screen?.radius ?? 0,
       };
-    });
+    }).filter((target) => keep.has(target.index));
   }
   if (stage.kind === 'placeholder') {
     // The one target of a placeholder stage is a transparent marker, like a lantern (Req 9.1, 9.2).
