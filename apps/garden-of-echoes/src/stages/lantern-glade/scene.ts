@@ -21,13 +21,22 @@ export function lanternSceneTargets(state: GardenState): SceneTarget[] {
   const placed = state.placed;
   const stage = state.stage;
   if (placed === null || stage === null || stage.kind !== 'lantern') return [];
-  return placed.points.map((point, index) => ({
-    id: targetIdOf(index),
-    point,
-    r: placed.snapshot.radius,
-    colour: colourOf(index < stage.rule.next ? 'lantern-lit' : 'lantern-unlit'),
-  }));
+  return placed.points.map((point, index) => {
+    const name: SpriteName = index < stage.rule.next ? 'lantern-lit' : 'lantern-unlit';
+    const target: SceneTarget = { id: targetIdOf(index), point, r: placed.snapshot.radius, colour: colourOf(name) };
+    const art = spriteSlot(name).image;
+    if (art === undefined) return target;
+    // The owner's lantern, with its head at the target centre; a lit one has a glow in its light colour (art-and-theme Req 4.6).
+    const image = { source: art.colour, width: art.width, height: art.height, size: LANTERN_IMAGE.size, pin: LANTERN_IMAGE.pin };
+    return name === 'lantern-lit' ? { ...target, image, glow: LANTERN_GLOW } : { ...target, image };
+  });
 }
+
+/** The lantern image: its longer edge in hit radii, and the point of the image (the middle of its head) at the target centre (design 4.3). */
+export const LANTERN_IMAGE = Object.freeze({ size: 2.6, pin: Object.freeze({ x: 0.5, y: 0.42 }) });
+
+/** The glow of a lit lantern: radius in hit radii, rings, and the alpha of each ring (design 4.3). */
+export const LANTERN_GLOW = Object.freeze({ radius: 1.15, rings: 4, alpha: 0.18 });
 
 /** A lit lantern's target id and the colour its light is drawn in this frame (0xRRGGBB). */
 export interface LitColour {

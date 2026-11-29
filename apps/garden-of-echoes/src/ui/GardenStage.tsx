@@ -29,6 +29,7 @@ import type { ProjectionFrame } from 'world-view';
 import { TUNING as WORLD_TUNING } from 'world-view';
 import type { SceneManager } from 'world-view/pixi';
 import { artReady } from '../scene/artStore';
+import { stepReveal } from '../scene/reveal';
 import { createGardenAudio, type GardenAudio } from '../audio/gardenAudio';
 import { createTonePlayer } from '../audio/tonePlayer';
 import { loadSegments } from '../journeys/journeys';
@@ -362,6 +363,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     let sceneKey = '';
     // The session time of this play: the flicker of the lit lanterns runs on it (Req 17.2).
     sessionClockRef.current = 0;
+    // The colour reveal of this play (art-and-theme Req 4.4). It only grows, and Whisper Glade keeps it.
+    let reveal = 0;
     // The head view of the simulated pointer (marrow's head view, Req 6.7). It is reset with each play.
     let headState = createHeadView();
     /** The backdrop the scene should show. It moves once, from the lantern forest to the Whisper Glade (Req 2.4). */
@@ -472,6 +475,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       // The lit lanterns flicker on the session clock, so Pause freezes the flicker with the session (Req 17.2, 17.3).
       sessionClockRef.current += clocks.sessionDt;
       const lanternRule = step.state.stage?.kind === 'lantern' ? step.state.stage.rule : null;
+      // The reveal follows the lanterns' light, which eases on the session clock, so Pause and the tracking hold freeze it.
+      reveal = stepReveal(reveal, lanternRule);
       if (scene !== null && lanternRule !== null) {
         for (const lit of lanternColoursOf(lanternRule, sessionClockRef.current, frameInput.motion, colourNumber('lanternWarm'))) {
           scene.setTargetColour(lit.id, lit.colour);
@@ -508,7 +513,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           targetVisualRatio: TARGET_VISUAL_RATIO,
           getFrame: () => {
             const state = gameRef.current;
-            if (state === null) return frameDataOf({ session: idleSession, active: [], shown: [], head: REST_HEAD, decorativeHead: REST_HEAD });
+            if (state === null) return frameDataOf({ session: idleSession, active: [], shown: [], head: REST_HEAD, decorativeHead: REST_HEAD, reveal });
             const targets = frameTargets(state);
             return frameDataOf({
               session: state.session,
@@ -517,6 +522,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
               // The targets and their hit areas share the interaction head; the decorative layers follow the live one (steering 8).
               head: state.view.interaction,
               decorativeHead: state.view.live,
+              reveal,
             });
           },
         });

@@ -6,12 +6,14 @@ import type { MotionLevel, Vec2 } from 'marrow/core';
 import type { SessionState } from '../session/machine';
 import { ROUTE } from '../session/stageOrder';
 import { resolveLayerTable, TUNING as WORLD_TUNING, type LayerTableEntry, type Rect, type View } from 'world-view';
-import type { FrameData, SceneLayerSpec, SceneTarget, ShapeSpec } from 'world-view/pixi';
+import type { FrameData, ImageSpec, SceneLayerSpec, SceneTarget, ShapeSpec } from 'world-view/pixi';
 import type { GardenState } from '../session/stageDriver';
 import { lanternSceneKey, lanternSceneTargets } from '../stages/lantern-glade/scene';
 import { whisperSceneKey, whisperSceneTargets } from '../stages/whisper-glade/scene';
 import { colourNumber, theme, type ThemeToken } from '../ui/theme';
 import { FOREST_LAYERS, WHISPER_LAYERS } from './forestLayers';
+import type { ArtName } from './artRegistry';
+import { artOf } from './artStore';
 import { spriteSlot, type SpriteName } from './spriteSlot';
 
 /** The Scene Manager's targets of the stage in progress: the lanterns, or the Whisper Glade targets, or none. */
@@ -73,40 +75,111 @@ function themeTokenOf(fill: unknown): ThemeToken | undefined {
   return typeof fill === 'string' && Object.hasOwn(theme, fill) ? (fill as ThemeToken) : undefined;
 }
 
-/** One sprite slot placed in a band of its layer, in screen units: 0 to 1 across the screen's height, x scaled by the aspect. */
-interface LayerBand {
-  readonly name: SpriteName;
+/** Where an art file sits in its layer: bounds in unit coordinates, a fit and an anchor (art-and-theme design 4.1). */
+export interface ArtPlacement {
   readonly bounds: Rect;
+  readonly fit: NonNullable<ImageSpec['fit']>;
+  readonly anchor: { readonly x: number; readonly y: number };
 }
 
 /**
- * The placeholder bands of the lantern forest, by layer id (art-and-motion.md file names). The slots are placeholders
- * until the owner's PNGs exist; a band is where the slot's shape sits in the frame. Fog and foliage have no layer of
- * the table, so they are not placed here.
+ * One art file in a band of its layer. A name with a sprite slot has a placeholder, drawn in its `placeholder` bounds while
+ * the image has not loaded; a name without one (fog, foliage, grass) draws nothing until it has loaded.
  */
+export interface LayerBand {
+  readonly name: ArtName;
+  readonly placeholder?: { readonly slot: SpriteName; readonly bounds: Rect };
+  readonly art: ArtPlacement;
+}
+
+const BOTTOM = { x: 0.5, y: 1 } as const;
+const TOP = { x: 0.5, y: 0 } as const;
+
+/** A file whose width spans x0..x1 of the screen width, with its bottom edge at `bottom`. */
+function widthAt(x0: number, x1: number, bottom: number): ArtPlacement {
+  return { bounds: { x0, y0: 0, x1, y1: bottom }, fit: 'width', anchor: BOTTOM };
+}
+
+/** A file whose width spans x0..x1 of the screen width, with its top edge at `top`. */
+function widthFrom(x0: number, x1: number, top: number): ArtPlacement {
+  return { bounds: { x0, y0: top, x1, y1: 1 }, fit: 'width', anchor: TOP };
+}
+
+/** A trunk the full height of the screen and a little more, pinned past one screen edge so the head parallax never shows its edge. */
+function trunkAt(side: 'left' | 'right'): ArtPlacement {
+  return side === 'left'
+    ? { bounds: { x0: -0.12, y0: -0.03, x1: 0.5, y1: 1.03 }, fit: 'height', anchor: { x: 0, y: 0.5 } }
+    : { bounds: { x0: 0.5, y0: -0.03, x1: 1.12, y1: 1.03 }, fit: 'height', anchor: { x: 1, y: 0.5 } };
+}
+
+/** The sky covers the frame, cut at the sides, with its bottom at the bottom of the frame. */
+const SKY_BAND: LayerBand = {
+  name: 'forest-sky',
+  placeholder: { slot: 'forest-sky', bounds: { x0: 0, y0: 0, x1: 1, y1: 1 } },
+  art: { bounds: { x0: -0.05, y0: -0.05, x1: 1.05, y1: 1.05 }, fit: 'cover', anchor: BOTTOM },
+};
+const HILLS_BAND: LayerBand = {
+  name: 'forest-hills',
+  placeholder: { slot: 'forest-hills', bounds: { x0: -0.3, y0: 0.38, x1: 1.3, y1: 1.3 } },
+  art: widthAt(-0.15, 1.15, 0.78),
+};
+/** Fog sits behind the interaction layer, at the foot of the far trees (art-and-theme Req 4.2). */
+const FOG_BANDS: readonly LayerBand[] = [
+  { name: 'fog-1', art: widthAt(-0.1, 0.55, 0.86) },
+  { name: 'fog-2', art: widthAt(0.45, 1.1, 0.86) },
+];
+/** Foliage hangs in the top corners and grass sits in the bottom corners, outside the middle band (Req 4.2). */
+const CORNER_BANDS: readonly LayerBand[] = [
+  { name: 'foliage-1', art: widthFrom(-0.1, 0.3, -0.02) },
+  { name: 'foliage-2', art: widthFrom(0.7, 1.1, -0.02) },
+  { name: 'grass-1', art: widthAt(-0.05, 0.3, 1.02) },
+  { name: 'grass-2', art: widthAt(0.7, 1.05, 1.02) },
+];
+
+/** The bands of the lantern forest, by layer id (art-and-motion.md file names). */
 const FOREST_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
-  'layer-0': [{ name: 'forest-sky', bounds: { x0: 0, y0: 0, x1: 1, y1: 1 } }],
-  'layer-1': [{ name: 'forest-hills', bounds: { x0: -0.3, y0: 0.38, x1: 1.3, y1: 1.3 } }],
-  'layer-2': [{ name: 'forest-fartrees-a', bounds: { x0: -0.1, y0: 0.5, x1: 1.1, y1: 0.85 } }],
-  'layer-3': [{ name: 'glade1-ground', bounds: { x0: 0, y0: 0.72, x1: 1, y1: 1 } }],
+  'layer-0': [SKY_BAND],
+  'layer-1': [HILLS_BAND],
+  'layer-2': [
+    {
+      name: 'forest-fartrees-a',
+      placeholder: { slot: 'forest-fartrees-a', bounds: { x0: -0.1, y0: 0.5, x1: 1.1, y1: 0.85 } },
+      art: widthAt(-0.1, 1.1, 0.86),
+    },
+    ...FOG_BANDS,
+  ],
+  'layer-3': [
+    { name: 'glade1-ground', placeholder: { slot: 'glade1-ground', bounds: { x0: 0, y0: 0.72, x1: 1, y1: 1 } }, art: widthAt(-0.1, 1.1, 1.02) },
+  ],
   'layer-4': [
-    { name: 'glade1-trunk-left', bounds: { x0: 0, y0: 0, x1: 0.14, y1: 1 } },
-    { name: 'glade1-trunk-right', bounds: { x0: 0.86, y0: 0, x1: 1, y1: 1 } },
+    { name: 'glade1-trunk-left', placeholder: { slot: 'glade1-trunk-left', bounds: { x0: 0, y0: 0, x1: 0.14, y1: 1 } }, art: trunkAt('left') },
+    { name: 'glade1-trunk-right', placeholder: { slot: 'glade1-trunk-right', bounds: { x0: 0.86, y0: 0, x1: 1, y1: 1 } }, art: trunkAt('right') },
+    ...CORNER_BANDS,
   ],
 };
 
 /**
- * The placeholder bands of the Whisper Glade. The sky and the hills are the forest's own, and the other layers have their
- * own slots (Req 2.4, 22.3). The trunks are narrower than the lantern trunks, and the ground is a different band.
+ * The bands of the Whisper Glade. The sky, the hills, the fog and the corners are the forest's own, and the other layers
+ * have their own slots (Req 2.4, 22.3). Its own files that have not arrived stay placeholders (art-and-theme Req 4.5).
  */
 const WHISPER_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
-  'layer-0': [{ name: 'forest-sky', bounds: { x0: 0, y0: 0, x1: 1, y1: 1 } }],
-  'layer-1': [{ name: 'forest-hills', bounds: { x0: -0.3, y0: 0.38, x1: 1.3, y1: 1.3 } }],
-  'layer-2': [{ name: 'forest-fartrees-b', bounds: { x0: -0.1, y0: 0.48, x1: 1.1, y1: 0.8 } }],
-  'layer-3': [{ name: 'glade2-ground', bounds: { x0: 0, y0: 0.7, x1: 1, y1: 1 } }],
+  'layer-0': [SKY_BAND],
+  'layer-1': [HILLS_BAND],
+  'layer-2': [
+    {
+      name: 'forest-fartrees-b',
+      placeholder: { slot: 'forest-fartrees-b', bounds: { x0: -0.1, y0: 0.48, x1: 1.1, y1: 0.8 } },
+      art: widthAt(-0.1, 1.1, 0.84),
+    },
+    ...FOG_BANDS,
+  ],
+  'layer-3': [
+    { name: 'glade2-ground', placeholder: { slot: 'glade2-ground', bounds: { x0: 0, y0: 0.7, x1: 1, y1: 1 } }, art: widthAt(-0.1, 1.1, 1.02) },
+  ],
   'layer-4': [
-    { name: 'glade2-trunk-left', bounds: { x0: 0, y0: 0, x1: 0.1, y1: 1 } },
-    { name: 'glade2-trunk-right', bounds: { x0: 0.9, y0: 0, x1: 1, y1: 1 } },
+    { name: 'glade2-trunk-left', placeholder: { slot: 'glade2-trunk-left', bounds: { x0: 0, y0: 0, x1: 0.1, y1: 1 } }, art: trunkAt('left') },
+    { name: 'glade2-trunk-right', placeholder: { slot: 'glade2-trunk-right', bounds: { x0: 0.9, y0: 0, x1: 1, y1: 1 } }, art: trunkAt('right') },
+    ...CORNER_BANDS,
   ],
 };
 
@@ -116,9 +189,35 @@ const SCENES: Readonly<Record<Backdrop, { readonly table: readonly LayerTableEnt
   whisper: { table: WHISPER_LAYERS, bands: WHISPER_BANDS },
 };
 
-/** The shapes of one layer: each band's slot drawable, moved to the band's bounds. */
+/** The placeholder shapes of one layer: the slot drawable of each band whose image has not loaded, moved to its bounds. */
 function shapesOf(layerId: string, bands: Readonly<Record<string, readonly LayerBand[]>>): ShapeSpec[] {
-  return (bands[layerId] ?? []).flatMap((band) => spriteSlot(band.name).drawable.map((shape) => ({ ...shape, bounds: band.bounds })));
+  return (bands[layerId] ?? []).flatMap((band) => {
+    if (band.placeholder === undefined || artOf(band.name) !== undefined) return [];
+    const { bounds } = band.placeholder;
+    return spriteSlot(band.placeholder.slot).drawable.map((shape) => ({ ...shape, bounds }));
+  });
+}
+
+/**
+ * The images of one layer (art-and-theme Req 4.1, 4.3): each loaded file twice, its grey version in the base group and its
+ * coloured version in the accent group, whose alpha is the reveal. A file without a grey version is drawn once, in colour.
+ */
+function imagesOf(layerId: string, bands: Readonly<Record<string, readonly LayerBand[]>>): ImageSpec[] {
+  return (bands[layerId] ?? []).flatMap((band): ImageSpec[] => {
+    const art = artOf(band.name);
+    if (art === undefined) return [];
+    const base = { width: art.width, height: art.height, flipX: art.flipX, ...band.art };
+    if (art.grey === undefined) return [{ ...base, source: art.colour }];
+    return [
+      { ...base, source: art.grey },
+      { ...base, source: art.colour, accent: true },
+    ];
+  });
+}
+
+/** The bands of a backdrop, by layer id. Tests read them to check the foreground against the middle band (art-and-theme Req 4.2). */
+export function bandsOf(backdrop: Backdrop): Readonly<Record<string, readonly LayerBand[]>> {
+  return SCENES[backdrop].bands;
 }
 
 /** The layers of a backdrop in table order, with a backdrop fill where the table gives one and the placeholder shapes of each. */
@@ -128,7 +227,12 @@ export function sceneLayersOf(backdrop: Backdrop): SceneLayerSpec[] {
   return defs.map((def, index) => {
     const entry: LayerTableEntry | undefined = table[index];
     const token = themeTokenOf(entry?.fill);
-    return { ...def, fill: token === undefined ? undefined : colourNumber(token), shapes: shapesOf(def.id, bands) };
+    return {
+      ...def,
+      fill: token === undefined ? undefined : colourNumber(token),
+      shapes: shapesOf(def.id, bands),
+      images: imagesOf(def.id, bands),
+    };
   });
 }
 
@@ -148,6 +252,8 @@ export interface FrameInput {
   readonly head: Vec2;
   /** The live head offset, which the decorative layers follow (steering 8). */
   readonly decorativeHead: Vec2;
+  /** The colour reveal, 0 to 1 (art-and-theme Req 4.4): the alpha of the coloured images. Default 0. */
+  readonly reveal?: number;
 }
 
 /** The frame data of the Scene Manager: the view of the travel, the head offsets and the targets' states. */
@@ -160,7 +266,7 @@ export function frameDataOf(input: FrameInput): FrameData {
     interactionHead: input.head,
     decorativeHead: input.decorativeHead,
     cover: travel?.cover ?? 0,
-    accentAlpha: 0,
+    accentAlpha: input.reveal ?? 0,
     travelling: input.session.phase === 'TRAVELLING',
     active: new Set(input.active),
     shown: new Set(input.shown),

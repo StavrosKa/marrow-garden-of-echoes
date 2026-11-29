@@ -67,10 +67,10 @@ A target container holds its Graphics first (the disc, or the glow), then its sp
 | layer-2 far trees | fog-1, fog-2 | width over x -0.1..0.55 and 0.45..1.1, bottom at y 0.86 |
 | layer-3 interaction | glade1-ground | width over x -0.1..1.1, bottom at y 1.02 |
 | layer-4 foreground | trunks | height over y -0.03..1.03, the left one anchored at x -0.12, the right one at x 1.12 |
-| layer-4 foreground | foliage-1, foliage-2 | width over x -0.1..0.42 and 0.58..1.1, top at y -0.02 (foliage-2 flipped) |
+| layer-4 foreground | foliage-1, foliage-2 | width over x -0.1..0.3 and 0.7..1.1, top at y -0.02 (foliage-2 flipped) |
 | layer-4 foreground | grass-1, grass-2 | width over x -0.05..0.3 and 0.7..1.05, bottom at y 1.02 |
 
-The trunks extend past the screen edge by 12% of the width, so the head parallax (factor 0.6) never shows their edge. The lantern slots sit at x 0.31 to 0.69 of the width and y 0.4. The foliage ends above y 0.22, the grass starts below y 0.85 and the trunks end before x 0.2, so nothing in the foreground covers a slot.
+The trunks extend past the screen edge by 12% of the width, so the head parallax (factor 0.6) never shows their edge. The lantern slots sit at x 0.31 to 0.69 of the width and y 0.4. The foliage ends above y 0.25, the grass starts below y 0.76 and the trunks end before x 0.11 of the width, so nothing in the foreground covers a slot at the largest hit radius (a test checks this with the delivered sizes).
 
 Whisper Glade uses the same table, with its own trunks (the mirrored Lantern Glade trunks) and its placeholders for `glade2-ground` and `forest-fartrees-b`.
 
