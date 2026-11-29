@@ -10,11 +10,11 @@
     { "select": "goldLeaf", "pass": "blueDrop", "marks": ["select", "pass", "pass"] }
   ],
   "spiritSlots": [
-    { "x": 0.7, "y": 0.38, "depth": 24, "anchor": 0 },
-    { "x": 1.3, "y": 0.38, "depth": 24, "anchor": 0 }
+    { "x": 0.739, "y": 0.38, "depth": 24, "anchor": 0 },
+    { "x": 1.039, "y": 0.38, "depth": 24, "anchor": 0 }
   ],
   "pathSlots": {
-    "fireflies": { "x": 0.4, "y": 0.66, "depth": 24, "anchor": 0 },
-    "candles": { "x": 1.3, "y": 0.66, "depth": 24, "anchor": 0 }
+    "fireflies": { "x": 0.589, "y": 0.6, "depth": 24, "anchor": 0 },
+    "candles": { "x": 1.189, "y": 0.6, "depth": 24, "anchor": 0 }
   }
 }

@@ -2581,6 +2581,23 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Test results, after the fix: `sharedPoints.test.ts` 7 of 7 and `GardenStage.lanterns.test.tsx` 2 of 2 passed, with the left wrist and the right wrist each lighting lanterns 0, 1, 2, 3 in order with no shared frame. Both-hands case: one usable slot on each wrist, same result.
 - Stop, Whisper Glade. Whisper has two spirits at x 0.7 and 1.3, and two path options at x 0.4 and 1.3, with the same placement code. A one-wrist reach that gives one usable slot would put both spirits, or both path options, on one point, which breaks the guard. Two distinct usable slots are the only way to show both. If a reach gives fewer than two, the stage would have to show the no-usable-slot screen. Req 10.5 says the stage SHALL remain completable, and Retry alone does not make it completable for that hand. So that case needs a requirement change (or a change to how spirits are shown, which Req 5.1 also fixes). Commit A does not change Whisper Glade, and the owner decides.
 - Gates on this commit's tree, one after another: see the report.
+
+## 2026-11-29 - garden-level commit B, the central band, distinct points, and the Req 10.6 change
+
+- Kiro feature used: spec task execution (model: Claude Haiku 5.5, Medium), the owner's option A, commit B. Commit: "Move the lantern and whisper slots into the central band, and place them at distinct points (B)".
+- Requirement change, approved by the owner (quoted from the approval): Req 10.6 in `requirements.md` now reads: "If placement cannot give the stage as many distinct usable slots as it shows at once (after criterion 5 has allowed slots in the resting band), the app SHALL show "Retry calibration" and "Try without camera". It SHALL NOT enlarge the comfort map. ("Try without camera" keeps every session completable.)" Req 10.5 is unchanged. The order is: distinct usable slots outside the band, then band slots by criterion 5, then the no-usable-slot screen. Lantern-glade keeps the sequential reuse of commit A, since its lanterns are shown one at a time. Whisper Glade needs two distinct points for its spirits (Req 5.1) and two for its path options (Req 8.1), and with fewer it goes to the no-usable-slot screen.
+- The slots:
+  - Lantern-glade: four slots at x 0.559, 0.779, 0.999, 1.219 and y 0.4. They are symmetric about the centre (A = 16/9), and the spacing of 0.22 is above 2r plus the margin. The lantern calibration demand stays N = 4.
+  - Whisper Glade: spirits at x 0.739 and 1.039, y 0.38. Path options at x 0.589 (fireflies, left) and 1.189 (candles, right), y 0.6. All are symmetric and above the resting band (y + r < 0.75). The old path row at y 0.66 would have had its hit circle reach 0.75, so it moved up.
+  - Design 4.1 says why the slots sit in the central band.
+- The guard for Whisper (`session/stageDriver.ts`): the spirit placement and the path placement need `simultaneous` (two distinct points). Any other result goes to the no-usable-slot screen.
+- Measured on the calibrated transform, with the placement's own usable test (`session/distinctPlacement.test.ts`, 7 cases):
+  - A right-hand reach of camera x 0.50-0.80 (width 0.5), y 0.2-0.7: three of the four lantern slots usable (indices 0, 1, 2). The reach stays where the hand is: the transform centres it on its own screen position, not on the play area. The mirror left-hand reach (camera x 0.20-0.70, the mirror of x 0.30-0.80) used indices 1, 2, 3. The sets are exact mirror images, but three of four.
+  - A right-hand reach of camera x 0.25-0.85 (width 0.6), y 0.2-0.7: four distinct points. The mirror left-hand reach, camera x 0.15-0.75: four distinct points. Both hands together: four distinct points.
+  - So a typical one-hand reach has to be about 0.6 of the camera width, and not 0.5, to place four lanterns. This is the finding the owner should weigh. A narrower reach falls back to the sequential reuse of commit A.
+  - Whisper: a right-hand reach that serves both spirits and both path options at distinct points exists (`searchBox`, width 0.5). A reach that serves one spirit slot goes to the no-usable-slot screen at the start of Whisper Glade.
+- The earlier tests: `stages/shared/calibratedPlacement.test.ts` 10.1 (a left-half grid puts its targets on the right half) still passes. `sharedPoints.test.ts` and `GardenStage.lanterns.test.tsx` still pass with the new slots.
+- Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 

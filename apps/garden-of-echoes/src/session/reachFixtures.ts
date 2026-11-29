@@ -63,12 +63,37 @@ export function fixtureOf(wrists: readonly WristId[], grids: WristGrids, region:
  * the same fixture comes out each time. Throws when no box gives that count.
  */
 export function oneWristFixture(wrist: WristId, count: number): ReachFixture {
+  const found = searchBox(wrist, 0.2, (fixture) => fixture.usable.length === count);
+  if (found === null) throw new Error(`no one-wrist box for ${wrist} gives ${count} usable lantern slots`);
+  return found;
+}
+
+/**
+ * The first box, searched in a fixed order, whose fixture passes `accept`. Boxes of the given side are tried. The search
+ * covers the camera box, so a fixture is always a reach that calibration could give.
+ */
+export function searchBox(wrist: WristId, side: number, accept: (fixture: ReachFixture) => boolean): ReachFixture | null {
   for (let x0 = 0.05; x0 <= 0.9; x0 += 0.05) {
     for (let y0 = 0.1; y0 <= 0.7; y0 += 0.1) {
-      const grids: WristGrids = { [wrist]: gridIn(x0, x0 + 0.2, y0, y0 + 0.2) };
-      const fixture = fixtureOf([wrist], grids, `${wrist} wrist, camera x ${x0.toFixed(2)}-${(x0 + 0.2).toFixed(2)}, y ${y0.toFixed(2)}-${(y0 + 0.2).toFixed(2)}`);
-      if (fixture.usable.length === count) return fixture;
+      const grids: WristGrids = { [wrist]: gridIn(x0, x0 + side, y0, y0 + side) };
+      const fixture = fixtureOf([wrist], grids, `${wrist} wrist, camera x ${x0.toFixed(2)}-${(x0 + side).toFixed(2)}, y ${y0.toFixed(2)}-${(y0 + side).toFixed(2)}`);
+      if (accept(fixture)) return fixture;
     }
   }
-  throw new Error(`no one-wrist box for ${wrist} gives ${count} usable slots`);
+  return null;
+}
+
+/** The usable slots among `points` for a fixture's reach (the placement's own usable test). */
+export function usableAmong(fixture: ReachFixture, points: readonly WorldPoint[]): number[] {
+  const usable: number[] = [];
+  points.forEach((point, index) => {
+    const screen = worldToScreen(point, REST, PLAY_FRAME);
+    if (screen !== null && isSlotUsable(screen, fixture.grids, fixture.mapping, TUNING.hitRadius, MARGIN, TUNING) !== null) usable.push(index);
+  });
+  return usable;
+}
+
+/** The fixture of a box for one wrist. A mirror image of a box is the same box with x replaced by 1 - x (garden-level 10.1). */
+export function boxFixture(wrist: WristId, x0: number, x1: number, y0: number, y1: number): ReachFixture {
+  return fixtureOf([wrist], { [wrist]: gridIn(x0, x1, y0, y1) }, `${wrist} wrist, camera x ${x0}-${x1}, y ${y0}-${y1}`);
 }

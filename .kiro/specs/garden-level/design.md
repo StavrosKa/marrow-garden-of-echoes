@@ -398,12 +398,10 @@ Content holds ids, positions and counts. It never holds text: each line is a key
   "lanterns": 4,
   "notes": ["C4", "D4", "E4", "G4"],
   "slots": [
-    { "x": 0.45, "y": 0.42, "depth": 24, "anchor": 0 },
-    { "x": 1.33, "y": 0.42, "depth": 24, "anchor": 0 },
-    { "x": 0.6, "y": 0.55, "depth": 24, "anchor": 0 },
-    { "x": 1.18, "y": 0.55, "depth": 24, "anchor": 0 },
-    { "x": 0.75, "y": 0.36, "depth": 24, "anchor": 0 },
-    { "x": 1.05, "y": 0.36, "depth": 24, "anchor": 0 }
+    { "x": 0.559, "y": 0.4, "depth": 24, "anchor": 0 },
+    { "x": 0.779, "y": 0.4, "depth": 24, "anchor": 0 },
+    { "x": 0.999, "y": 0.4, "depth": 24, "anchor": 0 },
+    { "x": 1.219, "y": 0.4, "depth": 24, "anchor": 0 }
   ],
   "copy": { "first": "lantern.first", "next": "lantern.next" }
 }
@@ -419,12 +417,16 @@ Content holds ids, positions and counts. It never holds text: each line is a key
     { "select": "blueDrop", "pass": "goldLeaf", "marks": ["select", "select", "pass"] },
     { "select": "goldLeaf", "pass": "blueDrop", "marks": ["select", "pass", "pass"] }
   ],
-  "spiritSlots": [{ "x": 0.7, "y": 0.38, "depth": 24, "anchor": 0 }, { "x": 1.3, "y": 0.38, "depth": 24, "anchor": 0 }],
-  "pathSlots": { "fireflies": { "x": 0.4, "y": 0.66, "depth": 24, "anchor": 0 }, "candles": { "x": 1.3, "y": 0.66, "depth": 24, "anchor": 0 } }
+  "spiritSlots": [{ "x": 0.739, "y": 0.38, "depth": 24, "anchor": 0 }, { "x": 1.039, "y": 0.38, "depth": 24, "anchor": 0 }],
+  "pathSlots": { "fireflies": { "x": 0.589, "y": 0.6, "depth": 24, "anchor": 0 }, "candles": { "x": 1.189, "y": 0.6, "depth": 24, "anchor": 0 } }
 }
 ```
 
 Every slot is anchored so that its depth scale is 1 at the travel where its stage activates (journal, task 11 part B).
+
+**Why the slots sit in the central band (commit B).** The lantern slots are symmetric about the screen centre (x = 0.889 and 1.778 - x, with A = 16:9), and the whisper spirit and path slots are too. Their spread is what one wrist can reach: the calibrated transform keeps a reach where the hand is, and a reach about 0.6 of the camera width (the test fixture) serves all four lantern slots, for the right hand and for its mirror, the left hand. A narrower reach serves three of them: that is what the measured fixtures showed before the slots were moved. The spacing (0.22 for lanterns, 0.3 for the spirits and the path options) keeps each pair of distinct points more than 2r + the parallax margin apart. Every point is above the resting band (y + r < 0.75), so Req 10.3 is kept.
+
+**Distinct points (requirement 10.6, as approved).** A lantern round may reuse a point when fewer than four slots are usable, because the lanterns are shown one at a time. Whisper Glade shows its two spirits and its two path options at distinct points, so a reach that does not serve two distinct points for each goes to the no-usable-slot screen.
 
 The copy key for a line is built from the stem: `whisper.select.<select stem>`, `whisper.pass.<pass stem>`, `mistake.select.<select stem>`, `mistake.pass.<pass stem>`. Block one uses blueDrop as select, and block two uses goldLeaf (Req 5.8).
 

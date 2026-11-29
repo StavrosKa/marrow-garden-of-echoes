@@ -384,7 +384,8 @@ function activate(env: GardenEnv, state: GardenState, id: StageId, frame: Garden
     const started = startWhisperGlade(content, state.rng, frame.motion);
     const spirits = spiritTargetsOf(targets).map((target) => target.point);
     const placed = placeOn(env, state, spirits, spirits.length);
-    if (placed.kind === 'none') {
+    // Two spirit positions need two distinct points (Req 5.1, garden-level 10.6 as approved): otherwise no usable slot.
+    if (placed.kind !== 'simultaneous') {
       effects.push({ kind: 'noSlot' });
       return { ...state, stage: null, placed: null, rounds: round, rng: started.rng };
     }
@@ -423,7 +424,8 @@ function placePath(env: GardenEnv, state: GardenState, effects: GardenEffect[]):
   const paths = pathTargetsOf(state.stage.targets).map((target) => target.point);
   const placed = placeOn(env, state, paths, paths.length);
   const rounds = state.rounds + 1;
-  if (placed.kind === 'none') {
+  // The two path options are shown together, so they need two distinct points (Req 8.1, garden-level 10.6 as approved).
+  if (placed.kind !== 'simultaneous') {
     effects.push({ kind: 'noSlot' });
     return { ...state, placed: null, rounds };
   }
