@@ -65,3 +65,7 @@ apps/garden-of-echoes/src/
 ```
 
 Stage ids used everywhere (code, content, URLs, tests): `lantern-glade`, `whisper-glade`, `whisper-hall`, `bloom`.
+
+## Tools
+
+Everything up to commit e4ce1c4 (garden-level task 13 and its fixes A, B and C) was written with Kiro. When the Kiro credits ran out on 2026-11-29, the rest of the code was written with Claude Code, under the same rules: spec first, one commit per sub-task, all four gates before each commit. Each journal entry names its tool.

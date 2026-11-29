@@ -2616,4 +2616,9 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 
+## 2026-11-29 - The tool changes: the rest of the build is written with Claude Code
 
+- Tool: Claude Code (Opus 5.5), not Kiro. The project's 4,000 Kiro credits are used up, and the hackathon gives no further credits.
+- What was built with Kiro up to here: the marrow-input and world-view specs and all their tasks, and garden-level tasks 1 to 13 with the camera fixes A, B and C (last Kiro commit: e4ce1c4).
+- From the next commit on, Claude Code writes the code. The working rules stay the same: a short spec and tasks under `.kiro/specs/` before code, one commit per sub-task, the four gates (typecheck, lint, unit tests, end-to-end tests) one after another before each commit, and one journal entry per commit. Each entry names Claude Code as the tool, and each commit carries a Claude co-author trailer.
+- Planned next: the art-and-theme spec (art in the game, then the themed interface), the camera fix, the hall-level and bloom-garden specs.
