@@ -166,6 +166,10 @@ export function App({ camera }: AppProps = {}): ReactElement {
       settings={settings}
       onExit={leave}
       calibrated={state.mode === 'camera' ? calibratedOf(playRef.current) : null}
+      camera={state.mode === 'camera' ? playRef.current : null}
+      onRecover={() => send({ kind: 'recover' })}
+      onTryWithout={() => send({ kind: 'tryWithout' })}
+      onRecalibrate={() => send({ kind: 'recalibrate' })}
     />
   );
 }

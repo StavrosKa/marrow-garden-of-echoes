@@ -2509,4 +2509,30 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
   - `npm run test:e2e`: 24 passed, 2 failed. The failures are `lantern-frame.spec.ts` "the drawn lanterns sit on their hit centres at a tall window" and the head-offset test (11.7). The same file passes alone with one worker, 6 of 6, in 2.2 min. The stage's reach for `?start` is unchanged (the same values as before), so these are the parallel-load flakes recorded in the 13.1 entry. The tall-window test was not run on `main`.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 
+## 2026-11-29 - garden-level task 13.3, play the stages with camera input and the tracking hold
+
+- Kiro feature used: spec task execution (model: Claude Haiku 5.5, Medium), task 13.3 only. Commit: "Play the stages with camera input and the tracking hold (13.3)". Task 13.4 is in its own commit, after this one, and this entry ends with the phrase the 13.4 entry is anchored on: "the 13.4 part is not in this commit".
+- What changed:
+  - `ui/GardenStage.tsx`: in camera mode the frame loop reads the camera play's step, not the simulated pointer. It uses the step's presence and session deltas, its pointers, its head offset, its hold flag and its "new frame" flag for the low-rate watch. A step the stage has already used is skipped, so no time counts twice. Pause is passed to the camera play each frame. The label shows only in simulated input. The tracking overlay is marrow's `TrackingLostOverlay`, with the copy in `gardenMarrowCopy`, and it shows when the step says so (Req 18.4, 23.7). Its Recover, "Try without camera" and Exit call the App.
+  - Pointers during a hold: `session/stageDriver.ts` `pointersAfterHold`. While `holdActive` is on, no pointer is valid, as the owner approved. The dwell owner is then Invalid, so its progress is frozen, and marrow's own Invalid rule cancels it. marrow's dwell reducer is not changed (Req 10.7).
+  - Recalibrate in camera mode: the App's `recalibrate` event runs calibration again. The stage unmounts while calibrating and starts over from its beginning when calibration completes, which is the fallback the owner allowed. The completed targets are not kept. In simulated input Recalibrate begins the stage again, as before.
+  - Orbs: one per valid camera pointer, shown in camera play only (approved).
+  - Render cost in camera mode: the stage no longer calls `redraw()` every frame. `ui/cameraLayer.ts` (new) writes the markers, the dwell rings and the orbs to a DOM layer through refs, reusing one element per key. React renders the stage when its state changes (the overlay, the screen, the instruction line and the lit targets). The simulated path keeps its React markers and rings, unchanged.
+  - `ui/App.tsx`: passes the camera play, Recover, "Try without camera" and Recalibrate to the stage in camera mode. `session/setupState.ts`: the stage stays in camera mode after calibration (13.2).
+- Deviation to check: the dwell ring in camera play is a CSS conic gradient in the DOM layer, not the SVG ring of the simulated path. Its look may differ, and the owner can judge it in the camera check. The copy of the ring's track colour is `grey7`, as the ring of 17.15 uses.
+- Known limits, in this commit:
+  - Pause's Escape still does not open on the camera setup screens (Req 3.5 gap, as the owner decided).
+  - The calibration screen still re-renders on each camera frame, because marrow's orbs on that screen are React. The playground did the same.
+  - There is no test that runs the whole camera path with a calibrated stage and a live hand. The tests use a stub camera play.
+- Tests:
+  - `ui/GardenStage.camera.test.tsx` (new, 5 cases, a stub camera play): the label hidden in camera play; the label shown in simulated input; the tracking overlay after the hold has shown it; no overlay before that; Pause "Recalibrate" in camera mode calls the App.
+  - `session/hold.properties.test.ts` (new, 1 property, 300 runs, seed 42, guarded so that some hold frames had a valid pointer over an active target): over random sequences of pointer and hold frames, no dwell progress rises during a hold, and no lantern lights during a hold.
+  - Mutation check (1 of the 4 allowed): `pointersAfterHold` with its test inverted (the hold rule applied when no hold is on). The property failed with "dwell progress rose during a hold". The rule was restored, and the property passes again.
+- Gates on the tree of this commit, one after another:
+  - `npm run typecheck`: exit 0.
+  - `npm run lint`: exit 0.
+  - `npm test`: 163 files and 1947 tests passed, exit 0.
+  - `npm run test:e2e`: one full run gave 20 passed and 6 failed. The failures: four in `lantern-frame.spec.ts` (the tall-window frame test, the head-offset test, and the Whisper Glade arrival, both the full-motion and the Reduced-motion cases), `playground-simulated.spec.ts` "(b)", and `playground-production.spec.ts`. The production test passes alone (2 of 2). `lantern-frame.spec.ts` with `playground-simulated.spec.ts` alone and one worker: 12 passed and 1 failed (the Reduced-motion arrival), and that test passes alone, 2 of 2. The e2e suite is timing-sensitive under parallel load, and the same class of failure was recorded at HEAD in 13.1 and 13.2. A full serial e2e run was not done.
+- Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
+
 

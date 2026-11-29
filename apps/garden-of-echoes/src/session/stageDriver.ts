@@ -197,6 +197,16 @@ export function applyHelp(help: HelpState, events: readonly HelpEvent[]): { help
   return { help: state, outputs };
 }
 
+/**
+ * The pointers the dwell sees in a frame (garden-level 13.3, approved): while a tracking hold is on, no pointer is valid, so
+ * the owner of a dwell is Invalid and its progress stays frozen (interaction-invariants.md, Invalid). The hold ends in
+ * marrow's own tracking, after 1 s of valid tracking.
+ */
+export function pointersAfterHold(pointers: readonly PointerInput[], holdActive: boolean): PointerInput[] {
+  if (!holdActive) return [...pointers];
+  return pointers.map((pointer) => ({ wrist: pointer.wrist, valid: false }));
+}
+
 /** The head offset at rest. Written with literal zeros, so it is never -0. */
 export const CENTRE_HEAD: Vec2 = Object.freeze({ x: 0, y: 0 });
 

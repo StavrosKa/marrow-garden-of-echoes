@@ -19,8 +19,13 @@ import {
   type Vec2,
 } from 'marrow/core';
 import { createPointerSource, type PoseSource } from 'marrow/input';
-import { createSettingsStore, type SettingsStore } from 'marrow/react';
+import { createSettingsStore, MarrowCopyProvider, TrackingLostOverlay, type SettingsStore } from 'marrow/react';
+import { gardenMarrowCopy } from '../copy/gardenMarrowCopy';
+import type { CameraPlay } from '../input/cameraPlay';
+import { paintLayer, type LayerItem } from './cameraLayer';
 import { createLowRate, createQuietHint, stepLowRate, stepQuietHint, takeHint } from '../session/lowRate';
+import type { InputFrameStep } from '../session/inputFrame';
+import type { ProjectionFrame } from 'world-view';
 import { TUNING as WORLD_TUNING } from 'world-view';
 import type { SceneManager } from 'world-view/pixi';
 import { createGardenAudio, type GardenAudio } from '../audio/gardenAudio';
@@ -52,6 +57,7 @@ import {
   createGarden,
   drawnTargetsOf,
   instructionKeyOf,
+  pointersAfterHold,
   stepGarden,
   type DrawnTarget,
   type GardenEnv,
@@ -111,6 +117,76 @@ export function markerStyleOf(shape: DrawnTarget['shape']): CSSProperties {
     case 'candles':
       return { background: theme.grey7, borderRadius: '0.15em' };
   }
+}
+
+/** A radius in play-area units to the CSS of a disc of that radius (its diameter is 2 r, over the play aspect for width). */
+const RING_EDGE = 0.02;
+
+/**
+ * The DOM items of the camera-mode play layer for one frame: a marker per drawn target, a dwell ring per ring of the
+ * ring rule, and one hand orb per valid pointer (garden-level 13.3, approved: orbs in camera play only). Each item's
+ * geometry is the one the hit test and the drawing use (targetScreen, via drawnTargetsOf and dwellRingsOf).
+ */
+export function cameraLayerItems(state: GardenState, frame: ProjectionFrame, cameraStep: InputFrameStep | null): LayerItem[] {
+  const targets = drawnTargetsOf(state, frame, state.view.interaction);
+  const items: LayerItem[] = [];
+  for (const target of targets) {
+    if (target.centre === null) continue;
+    items.push({
+      key: `target-${target.id}`,
+      attributes: { 'data-target': target.id, 'data-lit': target.lit ? 'yes' : 'no', 'data-active': target.active ? 'yes' : 'no', 'data-shape': target.shape, 'aria-hidden': 'true' },
+      style: {
+        position: 'absolute',
+        left: `${(target.centre.x / ASPECT) * PERCENT}%`,
+        top: `${target.centre.y * PERCENT}%`,
+        width: `${(target.radius * 2 * PERCENT) / ASPECT}%`,
+        height: `${target.radius * 2 * PERCENT}%`,
+        transform: CENTRED,
+        'border-radius': '50%',
+        'pointer-events': 'none',
+        ...(target.shape === 'lantern' ? { opacity: '0' } : {}),
+      },
+    });
+  }
+  for (const ring of dwellRingsOf(state.dwell, targets)) {
+    const fraction = Math.max(0, Math.min(1, ring.progress));
+    const size = (ring.radius + RING_EDGE) * 2 * PERCENT;
+    items.push({
+      key: `ring-${ring.id}`,
+      attributes: { 'aria-hidden': 'true' },
+      style: {
+        position: 'absolute',
+        left: `${(ring.centre.x / ASPECT) * PERCENT}%`,
+        top: `${ring.centre.y * PERCENT}%`,
+        width: `${size / ASPECT}%`,
+        height: `${size}%`,
+        transform: CENTRED,
+        'border-radius': '50%',
+        'pointer-events': 'none',
+        background: `conic-gradient(${theme.lanternWarm} ${fraction * 360}deg, ${theme.grey7} 0deg)`,
+      },
+    });
+  }
+  for (const pointer of cameraStep?.pointers ?? []) {
+    if (!pointer.valid || pointer.wrist === undefined) continue;
+    const at = pointer.pos;
+    items.push({
+      key: `orb-${pointer.wrist}`,
+      attributes: { 'data-orb': pointer.wrist, 'aria-hidden': 'true' },
+      style: {
+        position: 'absolute',
+        left: `${(at.x / ASPECT) * PERCENT}%`,
+        top: `${at.y * PERCENT}%`,
+        width: '2.5%',
+        height: `${(2.5 * ASPECT)}%`,
+        transform: CENTRED,
+        'border-radius': '50%',
+        'pointer-events': 'none',
+        background: theme.lanternGlow,
+      },
+    });
+  }
+  return items;
 }
 
 /** A seed for one session, so each play is different (the simulator and the tests give their own seeds). */
@@ -202,6 +278,13 @@ export interface GardenStageProps {
   readonly settings?: SettingsStore;
   /** The calibrated reach of camera mode (task 13.2). Left out, the stage places from the whole frame. */
   readonly calibrated?: CalibratedReach | null;
+  /** The camera play of camera mode (task 13.3). Left out, the stage reads the simulated pointer. */
+  readonly camera?: CameraPlay | null;
+  /** The tracking overlay's Recover, Try without camera and Exit (Req 23.7 to 23.9). */
+  readonly onRecover?: () => void;
+  readonly onTryWithout?: () => void;
+  /** Pause's Recalibrate in camera mode: calibration runs again, and the stage starts over (13.3). */
+  readonly onRecalibrate?: () => void;
 }
 
 export function GardenStage(props: GardenStageProps): ReactElement {
@@ -237,6 +320,12 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   // The calibrated reach the stage places from. The frame loop reads it when a run starts (on mount, or on a restart).
   const calibratedRef = useRef<CalibratedReach | null>(props.calibrated ?? null);
   calibratedRef.current = props.calibrated ?? null;
+  // The camera play of camera mode (task 13.3). The frame loop reads its steps; the layer is written without React renders.
+  const cameraRef = useRef<CameraPlay | null>(props.camera ?? null);
+  cameraRef.current = props.camera ?? null;
+  const layerRef = useRef<HTMLDivElement>(null);
+  // The tracking overlay shows while the camera's hold has shown it (Req 18.4, 23.7). It is state, so it changes rarely.
+  const [trackingLost, setTrackingLost] = useState(false);
   const audioRef = useRef<GardenAudio | null>(null);
   const sceneRef = useRef<SceneManager | null>(null);
   const [, redraw] = useReducer((count: number) => count + 1, 0);
@@ -263,6 +352,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     let last: number | null = null;
     let first = true;
     let lastPose: Pose = null;
+    let seenCameraStep: InputFrameStep | null = null;
     // The rate watch and its hint belong to one play, so a restart starts both again (Req 16.2).
     let rate = createLowRate();
     quietRef.current = createQuietHint();
@@ -286,16 +376,29 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       // Pause stops the presence clock and so the session clock too (marrow clocks). The motion setting is read here, so a
       // change in the Pause screen takes effect in this frame (Req 17.4).
       const paused = pausedRef.current;
-      const clocks = stepClocks(rawDt, { paused, hidden: document.hidden, holdActive: false }, MARROW_TUNING);
+      // Camera mode: the camera play's step is the frame. A step the stage has already used is skipped, so time is not
+      // counted twice (13.3). Pause freezes the play's clock (Req 1.4).
+      const play = cameraRef.current;
+      if (play !== null) play.setPaused(paused);
+      const cameraStep = play !== null ? play.last() : null;
+      if (play !== null && (cameraStep === null || cameraStep === seenCameraStep)) {
+        handle = browserFrames.request(tick);
+        return;
+      }
+      seenCameraStep = cameraStep;
+      const clocks =
+        cameraStep !== null
+          ? { presenceDt: cameraStep.presenceDt, sessionDt: cameraStep.sessionDt }
+          : stepClocks(rawDt, { paused, hidden: document.hidden, holdActive: false }, MARROW_TUNING);
       // A new pose frame is one the source built since the last frame (by reference, design 9.7). The rate watch counts them
       // on the presence clock, so a pause does not count as a low rate (Req 16.1, 16.2).
       const pose = source.latest();
-      const delivered = pose !== null && pose !== lastPose ? 1 : 0;
+      const delivered = cameraStep !== null ? (cameraStep.newFrame ? 1 : 0) : pose !== null && pose !== lastPose ? 1 : 0;
       lastPose = pose;
       rate = stepLowRate(rate, { dtMs: clocks.presenceDt, delivered });
       const helpRequested = helpRef.current !== helpSeenRef.current;
       helpSeenRef.current = helpRef.current;
-      const pointers = pointerOf(pose);
+      const pointers = cameraStep !== null ? pointersAfterHold(cameraStep.pointers, cameraStep.holdActive) : pointerOf(pose);
       const pointer = pointers[0] ?? NOT_VALID_POINTER;
       const headInput: HeadViewInput = {
         mode: 'simulated',
@@ -307,15 +410,17 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         playAspect: ASPECT,
         pointer: pointer.valid ? { valid: true, pos: pointer.pos } : { valid: false, pos: REST_HEAD },
       };
-      const headStep = stepHeadView(headState, headInput, clocks.presenceDt);
+      const headStep =
+        cameraStep !== null ? { state: headState, offset: cameraStep.headOffset } : stepHeadView(headState, headInput, clocks.presenceDt);
       headState = headStep.state;
       const motion = motionAt(settings);
+      const holdActive = cameraStep?.holdActive ?? false;
       const frameInput: GardenFrame = {
         event: first ? { kind: 'startAt', stage } : null,
         presenceDt: clocks.presenceDt,
         sessionDt: clocks.sessionDt,
         motion,
-        suspension: { paused, holdActive: false },
+        suspension: { paused, holdActive },
         pointers,
         helpRequested,
         head: scaledHead(headStep.offset, headScaleOf(motion)),
@@ -371,7 +476,14 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           scene.setTargetColour(lit.id, lit.colour);
         }
       }
-      redraw();
+      if (play !== null) {
+        // Camera mode writes the markers, rings and hand orbs to the DOM here, not through React (13.3).
+        setTrackingLost(cameraStep?.overlayVisible ?? false);
+        const layer = layerRef.current;
+        if (layer !== null) paintLayer(layer, cameraLayerItems(step.state, env.reach.frame, cameraStep));
+      } else {
+        redraw();
+      }
       handle = browserFrames.request(tick);
     };
 
@@ -462,6 +574,19 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     setPlan((current) => ({ stage: RESTART_STAGE, count: current.count + 1 }));
   }
 
+  /**
+   * Recalibrate (Req 24.4, garden-level 13.3). In camera mode the App runs calibration again, and the stage starts over
+   * from its beginning when it returns. In simulated input it begins the stage again, as before.
+   */
+  function recalibrate(): void {
+    if (cameraRef.current !== null) {
+      resume();
+      props.onRecalibrate?.();
+      return;
+    }
+    restart();
+  }
+
   /** "Continue with help" in the stage (Req 7.3): one help request, for the next frame. */
   function requestHelp(): void {
     helpRef.current += 1;
@@ -490,7 +615,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       data-head-x={state?.view.interaction.x ?? 0}
       data-live-head-x={state?.view.live.x ?? 0}
     >
-      <p className="garden-label">{textOf('label.simulated')}</p>
+      {props.camera ? null : <p className="garden-label">{textOf('label.simulated')}</p>}
       {title !== null && title.timerMs > 0 ? (
         <h1 className="garden-title" style={{ opacity: titleOpacity(title.timerMs) }}>
           {textOf(title.title === 'lantern' ? 'title.lantern' : 'title.hall')}
@@ -509,7 +634,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         </div>
       ) : null}
       <PlayArea aspect={ASPECT} areaRef={playRef} onPointerDown={() => audioRef.current?.start({ kind: 'pointerdown' })}>
-        {targets.map((target) =>
+        {props.camera ? null : targets.map((target) =>
           target.centre === null ? null : (
             <div
               key={target.id}
@@ -532,17 +657,27 @@ export function GardenStage(props: GardenStageProps): ReactElement {
             />
           ),
         )}
-        {rings.map((ring) => (
+        {props.camera ? null : rings.map((ring) => (
           <DwellRing key={ring.id} id={ring.id} centre={ring.centre} radius={ring.radius} progress={ring.progress} aspect={ASPECT} />
         ))}
+        {props.camera ? <div ref={layerRef} className="garden-layer" /> : null}
       </PlayArea>
+      {props.camera && trackingLost && !paused ? (
+        <MarrowCopyProvider value={gardenMarrowCopy}>
+          <TrackingLostOverlay
+            onRecover={() => props.onRecover?.()}
+            onTryWithout={() => props.onTryWithout?.()}
+            onExit={leave}
+          />
+        </MarrowCopyProvider>
+      ) : null}
       {ended ? <EndCard onExit={leave} /> : null}
       {paused ? (
         <PauseScreen
           settings={settings}
           onResume={resume}
           onContinueHelp={continueWithHelp}
-          onRecalibrate={restart}
+          onRecalibrate={recalibrate}
           onRestart={restart}
           onExit={leave}
         />
