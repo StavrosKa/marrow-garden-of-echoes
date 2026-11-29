@@ -1,6 +1,6 @@
 // The only module of the package that imports PixiJS at run time (design 1.2, 7.4). It adapts the
 // Pixi objects to the ports of ports.ts. No test loads this file.
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Texture, type TextureSourceLike } from 'pixi.js';
 import type {
   AppInitOptions,
   ContainerLike,
@@ -8,6 +8,7 @@ import type {
   HostLike,
   PixiApplicationLike,
   PixiPorts,
+  SpriteLike,
 } from './ports';
 
 class PixiGraphics implements GraphicsLike {
@@ -58,8 +59,93 @@ class PixiGraphics implements GraphicsLike {
   circle(x: number, y: number, radius: number): void {
     this.native.circle(x, y, radius);
   }
-  fill(colour: number): void {
-    this.native.fill(colour);
+  fill(colour: number, alpha?: number): void {
+    this.native.fill(alpha === undefined ? colour : { color: colour, alpha });
+  }
+}
+
+/**
+ * One texture per source, kept while the source lives: a scene rebuild (a backdrop switch) reuses the uploaded art.
+ * Sprites are destroyed without their texture.
+ */
+const textures = new WeakMap<object, Texture>();
+
+function textureOf(source: unknown): Texture {
+  const key = source as object;
+  const known = textures.get(key);
+  if (known !== undefined) return known;
+  const texture = Texture.from(source as TextureSourceLike);
+  textures.set(key, texture);
+  return texture;
+}
+
+/** A sprite whose box is set by x, y, width and height. A flip mirrors the texture inside the same box. */
+class PixiSprite implements SpriteLike {
+  private box = { x: 0, y: 0, width: 0, height: 0 };
+  private flipped = false;
+
+  constructor(readonly native: Sprite) {}
+
+  private layout(): void {
+    const { x, y, width, height } = this.box;
+    this.native.width = width;
+    this.native.height = height;
+    if (this.flipped) {
+      this.native.scale.x = -Math.abs(this.native.scale.x);
+      this.native.x = x + width;
+    } else {
+      this.native.scale.x = Math.abs(this.native.scale.x);
+      this.native.x = x;
+    }
+    this.native.y = y;
+  }
+
+  get x(): number {
+    return this.box.x;
+  }
+  set x(value: number) {
+    this.box.x = value;
+    this.layout();
+  }
+  get y(): number {
+    return this.box.y;
+  }
+  set y(value: number) {
+    this.box.y = value;
+    this.layout();
+  }
+  get width(): number {
+    return this.box.width;
+  }
+  set width(value: number) {
+    this.box.width = value;
+    this.layout();
+  }
+  get height(): number {
+    return this.box.height;
+  }
+  set height(value: number) {
+    this.box.height = value;
+    this.layout();
+  }
+  get flipX(): boolean {
+    return this.flipped;
+  }
+  set flipX(value: boolean) {
+    this.flipped = value;
+    this.layout();
+  }
+  get alpha(): number {
+    return this.native.alpha;
+  }
+  set alpha(value: number) {
+    this.native.alpha = value;
+  }
+  get visible(): boolean {
+    return this.native.visible;
+  }
+  set visible(value: boolean) {
+    this.native.visible = value;
   }
 }
 
@@ -96,15 +182,16 @@ class PixiContainer implements ContainerLike {
   set alpha(value: number) {
     this.native.alpha = value;
   }
-  addChild(child: ContainerLike | GraphicsLike): void {
-    if (child instanceof PixiContainer || child instanceof PixiGraphics) {
+  addChild(child: ContainerLike | GraphicsLike | SpriteLike): void {
+    if (child instanceof PixiContainer || child instanceof PixiGraphics || child instanceof PixiSprite) {
       this.native.addChild(child.native);
       return;
     }
     throw new Error('world-view: addChild received an object that is not a Pixi adapter');
   }
   removeChildren(): void {
-    for (const child of this.native.removeChildren()) child.destroy();
+    // A sprite's texture is shared through textureOf, so only the display object is destroyed.
+    for (const child of this.native.removeChildren()) child.destroy({ texture: false, textureSource: false });
   }
 }
 
@@ -147,5 +234,6 @@ export function createPixiPorts(): PixiPorts {
     createApplication: () => new PixiApplication(),
     createContainer: () => new PixiContainer(new Container()),
     createGraphics: () => new PixiGraphics(new Graphics()),
+    createSprite: (source: unknown) => new PixiSprite(new Sprite(textureOf(source))),
   };
 }

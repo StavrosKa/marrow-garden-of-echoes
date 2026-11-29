@@ -6,8 +6,9 @@ import { layerTransform } from '../core/projection';
 import { TUNING, type Tuning } from '../core/tuning';
 import type { ProjectionFrame, View } from '../core/types';
 import { createFrameLoop } from './frameLoop';
-import type { ContainerLike, DisplayLike, GraphicsLike, PixiApplicationLike, PixiPorts } from './ports';
-import { DRAW_UNIT, drawBackdrop, drawCover, drawShapes, drawTarget } from './shapes';
+import { imageRect } from './images';
+import type { ContainerLike, DisplayLike, GraphicsLike, PixiApplicationLike, PixiPorts, SpriteLike } from './ports';
+import { DRAW_UNIT, drawBackdrop, drawCover, drawGlow, drawShapes, drawTarget } from './shapes';
 import { applyTargets } from './targets';
 import type {
   DebugEntry,
@@ -27,6 +28,9 @@ interface LayerNode {
   readonly root: ContainerLike;
   readonly base: GraphicsLike;
   readonly accent: GraphicsLike;
+  /** The image containers of the base and accent groups, only when the layer has images. */
+  readonly baseImages: ContainerLike | undefined;
+  readonly accentImages: ContainerLike | undefined;
 }
 
 /** One target: its container (its position), its Graphics and the values last applied. */
@@ -34,6 +38,9 @@ interface TargetNode {
   readonly id: string;
   readonly container: ContainerLike;
   readonly graphics: GraphicsLike;
+  /** The target's image, when it has one: drawn at its own depth scale, pinned to the container's origin. */
+  readonly sprite: SpriteLike | undefined;
+  readonly target: SceneTarget;
   readonly visualRadius: number;
   colour: number;
   scale: number;
@@ -79,9 +86,14 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
     const accent = ports.createGraphics();
     base.scale = ONE / DRAW_UNIT;
     accent.scale = ONE / DRAW_UNIT;
+    const hasImages = (spec.images ?? []).length > ZERO;
+    const baseImages = hasImages ? ports.createContainer() : undefined;
+    const accentImages = hasImages ? ports.createContainer() : undefined;
     root.addChild(base);
+    if (baseImages !== undefined) root.addChild(baseImages);
     root.addChild(accent);
-    return { spec, root, base, accent };
+    if (accentImages !== undefined) root.addChild(accentImages);
+    return { spec, root, base, accent, baseImages, accentImages };
   }
 
   /** The scene graph in table order: a container per layer, the interaction group with its targets, then the cover. */
@@ -133,13 +145,17 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
       const graphics = ports.createGraphics();
       const visualRadius = target.r * visualRatio;
       graphics.scale = ONE / DRAW_UNIT;
-      drawTarget(graphics, visualRadius, target.colour);
+      drawTargetLook(graphics, target, visualRadius, target.colour);
       container.addChild(graphics);
+      const sprite = target.image === undefined ? undefined : ports.createSprite(target.image.source);
+      if (sprite !== undefined) container.addChild(sprite);
       built.targetsLayer.addChild(container);
       const node: TargetNode = {
         id: target.id,
         container,
         graphics,
+        sprite,
+        target,
         visualRadius,
         colour: target.colour,
         scale: ONE,
@@ -154,6 +170,7 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
         setDepthScale: (scale: number): void => {
           node.scale = scale;
           graphics.scale = scale / DRAW_UNIT;
+          if (sprite !== undefined && target.image !== undefined) layoutTargetSprite(sprite, target, scale);
         },
         get visible(): boolean {
           return container.visible;
@@ -178,8 +195,27 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
       }
       drawShapes(node.base, spec.shapes, frame.aspect, false);
       drawShapes(node.accent, spec.shapes, frame.aspect, true);
+      layoutImages(node);
     }
     drawCover(built.cover, frame.aspect, options.coverColour);
+  }
+
+  /** Creates the sprites of a layer's images again, laid out for the current aspect (Req 1.6). */
+  function layoutImages(node: LayerNode): void {
+    const { baseImages, accentImages } = node;
+    if (baseImages === undefined || accentImages === undefined) return;
+    baseImages.removeChildren();
+    accentImages.removeChildren();
+    for (const image of node.spec.images ?? []) {
+      const rect = imageRect(image, frame.aspect);
+      const sprite = ports.createSprite(image.source);
+      sprite.x = rect.x0;
+      sprite.y = rect.y0;
+      sprite.width = rect.x1 - rect.x0;
+      sprite.height = rect.y1 - rect.y0;
+      sprite.flipX = image.flipX === true;
+      (image.accent === true ? accentImages : baseImages).addChild(sprite);
+    }
   }
 
   /** Reads the host size when it has changed. A new aspect replaces the frame object and redraws. */
@@ -242,7 +278,10 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
         tuning,
       );
       built.cover.alpha = data.cover;
-      for (const node of built.layers) node.accent.alpha = data.accentAlpha;
+      for (const node of built.layers) {
+        node.accent.alpha = data.accentAlpha;
+        if (node.accentImages !== undefined) node.accentImages.alpha = data.accentAlpha;
+      }
       built.app.render();
       options.onFrame?.(circles);
     } finally {
@@ -323,7 +362,7 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
       const node = scene?.targetNodes.get(id);
       if (node === undefined) return;
       node.colour = colour;
-      drawTarget(node.graphics, node.visualRadius, colour);
+      drawTargetLook(node.graphics, node.target, node.visualRadius, colour);
     },
 
     debugLayers(): readonly DebugEntry[] {
@@ -352,4 +391,31 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
       return { width: size.width, height: size.height };
     },
   };
+}
+
+/**
+ * What a target's Graphics draws: the disc when it has no image; with an image, its glow if it has one, else nothing
+ * (art-and-theme design 1.4).
+ */
+function drawTargetLook(graphics: GraphicsLike, target: SceneTarget, visualRadius: number, colour: number): void {
+  if (target.image === undefined) {
+    drawTarget(graphics, visualRadius, colour);
+    return;
+  }
+  graphics.clear();
+  if (target.glow !== undefined) drawGlow(graphics, target.r, target.glow, colour);
+}
+
+/** The box of a target's sprite at a depth scale: its longer edge is `size` hit radii, and the pin is at the origin. */
+function layoutTargetSprite(sprite: SpriteLike, target: SceneTarget, scale: number): void {
+  const image = target.image;
+  if (image === undefined) return;
+  const longer = Math.max(image.width, image.height);
+  const unit = longer > ZERO ? (image.size * target.r * scale) / longer : ZERO;
+  const width = image.width * unit;
+  const height = image.height * unit;
+  sprite.width = width;
+  sprite.height = height;
+  sprite.x = -image.pin.x * width;
+  sprite.y = -image.pin.y * height;
 }

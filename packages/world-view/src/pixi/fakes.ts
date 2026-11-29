@@ -8,6 +8,7 @@ import type {
   HostLike,
   PixiApplicationLike,
   PixiPorts,
+  SpriteLike,
 } from './ports';
 
 /** A target display: records the position, the depth scale and the visibility that were applied. */
@@ -35,10 +36,10 @@ export class FakeContainer implements ContainerLike {
   scale = 1;
   visible = true;
   alpha = 1;
-  children: Array<FakeContainer | FakeGraphics> = [];
+  children: Array<FakeContainer | FakeGraphics | FakeSprite> = [];
   removedChildren = 0;
-  addChild(child: ContainerLike | GraphicsLike): void {
-    if (!(child instanceof FakeContainer) && !(child instanceof FakeGraphics)) {
+  addChild(child: ContainerLike | GraphicsLike | SpriteLike): void {
+    if (!(child instanceof FakeContainer) && !(child instanceof FakeGraphics) && !(child instanceof FakeSprite)) {
       throw new Error('FakeContainer.addChild: not a fake');
     }
     this.children.push(child);
@@ -81,9 +82,21 @@ export class FakeGraphics implements GraphicsLike {
   circle(x: number, y: number, radius: number): void {
     this.calls.push({ op: 'circle', args: [x, y, radius] });
   }
-  fill(colour: number): void {
-    this.calls.push({ op: 'fill', args: [colour] });
+  fill(colour: number, alpha?: number): void {
+    this.calls.push({ op: 'fill', args: alpha === undefined ? [colour] : [colour, alpha] });
   }
+}
+
+/** A sprite: records its source and the box, alpha, visibility and flip that were applied. */
+export class FakeSprite implements SpriteLike {
+  x = 0;
+  y = 0;
+  width = 0;
+  height = 0;
+  alpha = 1;
+  visible = true;
+  flipX = false;
+  constructor(readonly source: unknown) {}
 }
 
 export class FakeApplication implements PixiApplicationLike {
@@ -174,6 +187,7 @@ export interface FakePorts {
   readonly frames: FakeFrames;
   readonly applications: FakeApplication[];
   readonly graphics: FakeGraphics[];
+  readonly sprites: FakeSprite[];
   readonly attached: Array<{ host: HostLike; view: unknown }>;
   readonly observers: { connected: number; disconnected: number; callback: (() => void) | undefined };
   /** The value the devicePixelRatio port returns. */
@@ -187,6 +201,7 @@ export function createFakePorts(devicePixelRatio: number): FakePorts {
   const frames = new FakeFrames();
   const applications: FakeApplication[] = [];
   const graphics: FakeGraphics[] = [];
+  const sprites: FakeSprite[] = [];
   const attached: Array<{ host: HostLike; view: unknown }> = [];
   const observers: { connected: number; disconnected: number; callback: (() => void) | undefined } = {
     connected: 0,
@@ -221,12 +236,18 @@ export function createFakePorts(devicePixelRatio: number): FakePorts {
       graphics.push(created);
       return created;
     },
+    createSprite: (source) => {
+      const created = new FakeSprite(source);
+      sprites.push(created);
+      return created;
+    },
   };
   return {
     ports,
     frames,
     applications,
     graphics,
+    sprites,
     attached,
     observers,
     get devicePixelRatio() {

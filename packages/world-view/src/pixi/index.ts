@@ -11,9 +11,14 @@ export type {
   DebugEntry,
   FrameData,
   HitCircle,
+  ImageFit,
+  ImageSpec,
   SceneLayerSpec,
   SceneManager,
   SceneManagerOptions,
   SceneTarget,
   ShapeSpec,
+  TargetGlow,
+  TargetImage,
 } from './types';
+export { imageRect } from './images';

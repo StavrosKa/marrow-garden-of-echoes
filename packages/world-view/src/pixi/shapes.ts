@@ -2,7 +2,7 @@
 // DRAW_UNIT per layer unit; the Graphics object is scaled back by 1 / DRAW_UNIT (design 7.2).
 import type { Rect } from '../core/types';
 import type { GraphicsLike } from './ports';
-import type { ShapeSpec } from './types';
+import type { ShapeSpec, TargetGlow } from './types';
 
 /** Local drawing units per screen unit. A precaution about small circles (design 11 item 11), not a tuning value. */
 export const DRAW_UNIT = 1024;
@@ -47,6 +47,18 @@ export function drawTarget(graphics: GraphicsLike, r: number, colour: number): v
   graphics.clear();
   graphics.circle(0, 0, r * DRAW_UNIT);
   graphics.fill(colour);
+}
+
+/**
+ * A target's glow, centred on its own origin: `rings` discs from `glow.radius` hit radii down to `glow.radius / rings`,
+ * each filled at `glow.alpha`, so the overlap is brightest at the centre (art-and-theme design 1.4).
+ */
+export function drawGlow(graphics: GraphicsLike, hitRadius: number, glow: TargetGlow, colour: number): void {
+  const rings = Math.max(1, Math.floor(glow.rings));
+  for (let ring = rings; ring >= 1; ring--) {
+    graphics.circle(0, 0, ((hitRadius * glow.radius * ring) / rings) * DRAW_UNIT);
+    graphics.fill(colour, glow.alpha);
+  }
 }
 
 /** The cover: a rectangle over the whole viewport `[0, aspect] x [0, 1]`. */

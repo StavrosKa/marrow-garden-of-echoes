@@ -23,8 +23,22 @@ export interface GraphicsLike {
   ellipse(x: number, y: number, radiusX: number, radiusY: number): void;
   roundRect(x: number, y: number, width: number, height: number, radius: number): void;
   circle(x: number, y: number, radius: number): void;
-  /** Fills the path drawn since the last fill, and starts a new one. */
-  fill(colour: number): void;
+  /** Fills the path drawn since the last fill, and starts a new one. The alpha of the fill defaults to 1. */
+  fill(colour: number, alpha?: number): void;
+}
+
+/**
+ * An image drawn from a source (art-and-theme design 1.3). Its box is set in the parent's local units. A horizontal flip
+ * is drawn inside the same box.
+ */
+export interface SpriteLike {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  alpha: number;
+  visible: boolean;
+  flipX: boolean;
 }
 
 /** A display container. `removeChildren` removes and destroys its direct children. */
@@ -35,7 +49,7 @@ export interface ContainerLike {
   scale: number;
   visible: boolean;
   alpha: number;
-  addChild(child: ContainerLike | GraphicsLike): void;
+  addChild(child: ContainerLike | GraphicsLike | SpriteLike): void;
   removeChildren(): void;
 }
 
@@ -80,4 +94,6 @@ export interface PixiPorts {
   createApplication(): PixiApplicationLike;
   createContainer(): ContainerLike;
   createGraphics(): GraphicsLike;
+  /** A sprite of an opaque image source (an image or canvas element). */
+  createSprite(source: unknown): SpriteLike;
 }
