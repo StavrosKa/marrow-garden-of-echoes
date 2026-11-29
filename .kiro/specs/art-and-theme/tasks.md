@@ -1,0 +1,14 @@
+# Implementation plan: art-and-theme
+
+> Written with Claude Code (Opus 5.5), not Kiro (see `requirements.md`).
+
+Rules: one commit per sub-task, with a journal entry naming the tool, and push after each one. `npm run typecheck`, `npm run lint`, `npm test` and `npm run test:e2e` run one after another before each commit. Throwaway files go in `.scratch/`.
+
+- [ ] 1. The art in the game (Lantern Glade)
+  - [ ] 1.1 Image port in `world-view/pixi`: types, `images.ts` layout, ports, Pixi adapter, fakes, Scene Manager layers and targets. Tests: layout per fit and anchor; a layer with images creates sprites with the right bounds, flip and group; accent images take `accentAlpha`; a target with an image has its sprite pinned and scaled with depth; layers with shapes only draw as before. _Requirements: 1.1–1.7_
+  - [ ] 1.2 `scripts/art-to-webp.mjs`, the 11 WebP files, licence lines, and the allowlist in `tests/no-image-files.test.ts`. Test: every file in `public/art` is an art file name and has a licence line. _Requirements: 2.1–2.4_
+  - [ ] 1.3 Registry, grey ramp, art store, `spriteSlot` image, loading from `main.tsx`, the wait in `GardenStage`. Tests: grey property test; the registry falls back to the placeholder for a missing file; no grey for a target; reuse flips. _Requirements: 3.1–3.4_
+  - [ ] 1.4 Lantern Glade bands, the reveal, the lantern images and glow, the e2e changes. Tests: reveal monotonic; no foreground band crosses the middle band; the e2e suite stays green. Then a visual check by the owner (V1–V6 in `kiro-playbook.md`, section 7). _Requirements: 4.1–4.6_
+- [ ] 2. The themed interface (fonts, panels, wisp, flame ring, Home). _Requirement 5_
+- [ ] 3. Ambient motion and particles. _Requirement 6_
+- [ ] 4. The remaining forest and journey files, as they arrive (registry only).

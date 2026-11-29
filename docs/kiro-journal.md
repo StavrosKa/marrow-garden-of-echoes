@@ -2622,3 +2622,10 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - What was built with Kiro up to here: the marrow-input and world-view specs and all their tasks, and garden-level tasks 1 to 13 with the camera fixes A, B and C (last Kiro commit: e4ce1c4).
 - From the next commit on, Claude Code writes the code. The working rules stay the same: a short spec and tasks under `.kiro/specs/` before code, one commit per sub-task, the four gates (typecheck, lint, unit tests, end-to-end tests) one after another before each commit, and one journal entry per commit. Each entry names Claude Code as the tool, and each commit carries a Claude co-author trailer.
 - Planned next: the art-and-theme spec (art in the game, then the themed interface), the camera fix, the hall-level and bloom-garden specs.
+
+## 2026-11-29 - art-and-theme spec (requirements, design, tasks)
+
+- Tool: Claude Code (Opus 5.5). New spec `.kiro/specs/art-and-theme/`, in the same format as the Kiro specs. Each document says at the top that it was written outside Kiro.
+- Scope: the owner's art in level 1 (an image port in world-view, WebP files, a registry, a grey version derived at load, the Lantern Glade with a colour reveal), then the themed interface (task 2) and ambient motion (task 3). The hall and Bloom art stay with their own specs.
+- Choices: images are an optional, additive field of layer specs and targets, so no existing caller changes. The reveal is one value for the whole glade (the lit share of the four lanterns, eased by the light level). It does not use a patch per lantern, so it needs no masks. The coloured files use the existing accent group and `accentAlpha`. The fog sits behind the interaction layer, and the foliage and grass sit in the foreground outside the middle band. The flicker e2e samples the lantern's glow beside the lantern.
+- Garden-level design section 9: G11 is marked as closed by this spec's task 1. No `requirements.md` of another spec changes.

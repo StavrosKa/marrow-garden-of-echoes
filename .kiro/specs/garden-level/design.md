@@ -593,7 +593,7 @@ Accepted: every recommendation in the previous version of this section. The deta
 
 ## 9. Handoff to the art and interface pass
 
-**G11. `world-view/pixi` has no texture port.** `GraphicsLike` draws shapes only, so the sprite slot returns `ShapeSpec` placeholders in this spec. Replacing a placeholder with the owner's PNG file needs a texture port in `world-view/pixi`. That is a public-API change to `world-view`. It needs the owner's approval in the art pass, and this spec does not make it.
+**G11. `world-view/pixi` has no texture port.** `GraphicsLike` draws shapes only, so the sprite slot returns `ShapeSpec` placeholders in this spec. Replacing a placeholder with the owner's PNG file needs a texture port in `world-view/pixi`. That is a public-API change to `world-view`. It needs the owner's approval in the art pass, and this spec does not make it. *Closed by art-and-theme task 1 (approved by the owner on 2026-11-28).*
 
 The owner's art arrives between 2026-11-26 and 2026-11-29. The slot names in section 2.9 are the file names of `art-and-motion.md`, so the files drop in by name.
 

@@ -1,0 +1,89 @@
+# Design: art-and-theme
+
+> Written with Claude Code (Opus 5.5), not Kiro (see `requirements.md`).
+
+## 1. The image port (Req 1)
+
+### 1.1 Types (`world-view/pixi/types.ts`)
+
+```ts
+interface ImageSpec {
+  readonly source: unknown;           // an HTMLImageElement or HTMLCanvasElement; world-view never reads it
+  readonly width: number;             // pixel size of the source
+  readonly height: number;
+  readonly bounds: Rect;              // unit coordinates, as ShapeSpec
+  readonly fit?: 'stretch' | 'width' | 'height' | 'cover';  // default 'stretch'
+  readonly anchor?: Vec2;             // the point of the bounds (0..1 each) the image is pinned to; default centre
+  readonly flipX?: boolean;
+  readonly accent?: boolean;          // alpha = FrameData.accentAlpha
+}
+SceneLayerSpec.images?: readonly ImageSpec[]    // optional, so every existing layer spec stays valid
+
+interface TargetImage { source; width; height; size: number /* side of the longer edge, in hit radii */; pin: Vec2 /* image point at the target centre */ }
+interface TargetGlow { readonly radius: number /* in hit radii */; readonly rings: number; readonly alpha: number }
+SceneTarget.image?: TargetImage; SceneTarget.glow?: TargetGlow
+```
+
+### 1.2 Layout (`pixi/images.ts`, pure)
+
+`imageRect(spec, aspect)` returns the drawn rectangle in layer units. The bounds become a box in screen units (x times the aspect). The fit sets the size: `stretch` is the box, `width` keeps the box width and the image's ratio, `height` keeps the box height, and `cover` takes the larger of the two. The anchor pins the same relative point of the image and of the box. Unit tests cover each fit and anchor.
+
+### 1.3 Ports
+
+- `SpriteLike { x; y; width; height; alpha; visible; flipX }`, from `PixiPorts.createSprite(source)`. A flip is a negative x scale with the x moved by the width, and it is done inside the adapter.
+- `ContainerLike.addChild` takes a `SpriteLike` too.
+- `GraphicsLike.fill(colour, alpha?)` gets an optional alpha, used by the glow.
+- `pixiPorts.ts` keeps one `Texture` per source in a `WeakMap`, so a scene rebuild (the backdrop switch) does not upload the art again. A sprite is destroyed without its texture.
+- `fakes.ts` adds `FakeSprite` and records the created sprites.
+
+### 1.4 The Scene Manager
+
+Each layer root gets this order: the base Graphics, a base image container, the accent Graphics, an accent image container. `redraw` lays out the images again (it removes the children and creates sprites). The accent container takes `accentAlpha` with the accent Graphics.
+
+A target container holds its Graphics first (the disc, or the glow), then its sprite, if it has one. With an image, the disc is not drawn. With a glow, `rings` circles at radii from `radius` down to `radius / rings` are filled in the colour at `alpha` each, so the overlap makes a soft centre. `setDepthScale` scales the Graphics and the sprite together.
+
+## 2. The files (Req 2)
+
+`scripts/art-to-webp.mjs` runs `ffmpeg -i <png> -c:v libwebp -quality 85 -pix_fmt yuva420p` (yuv420p for an opaque file) for each name given, or for each PNG in `art/incoming` whose name is an art file name. It runs on the owner's machine only. The 11 Lantern Glade files go from about 26 MB to about 2 MB.
+
+## 3. The registry and the grey version (Req 3)
+
+- `scene/artRegistry.ts` (pure): `ART` maps each art file name to `{ file, size }`, `{ reuse, flipX }` or nothing, plus `grey: boolean`. Reuse today: `fog-2` = `fog-1` flipped, `grass-2` = `grass-1` flipped, `foliage-2` = `foliage-1` flipped, `glade2-trunk-left` = `glade1-trunk-right` flipped, `glade2-trunk-right` = `glade1-trunk-left` flipped.
+- `scene/greyRamp.ts` (pure): `greyPixels(rgba, ramp, wash, amount)` rewrites the RGB of each pixel in place. Luminance is `0.2126 R + 0.7152 G + 0.0722 B` on the sRGB values. It is placed at `L / 255 * 7` on the eight ramp steps and interpolated linearly, then mixed towards `night2` by `amount`. Property test (fast-check): alpha is unchanged; before the wash, the colour lies on the segment between two adjacent steps; a lighter input never gives a darker output.
+- `scene/artStore.ts` (browser): `startArtLoading(baseUrl)` loads each file with `new Image()` and `decode()`, and derives the grey version on a canvas with `getImageData` and `putImageData`. `artOf(name)` returns `{ colour, grey?, width, height, flipX }` or `undefined`. `artReady()` resolves when every file has loaded or failed. A failure logs one warning.
+- `spriteSlot(name)` adds `image` when `artOf(name)` has one, and keeps the placeholder `drawable`.
+- `main.tsx` calls `startArtLoading` before the first render. `GardenStage` waits for `artReady()` or `ART_WAIT_MS` (tune, 4000 ms in `session/tuning.ts`), whichever comes first, before it builds a scene.
+- The wash amount `greyWash` is 0.15, in `session/tuning.ts` (tune). `night2` (`#142257`) is added to `ui/theme.ts` from the steering line.
+
+## 4. The Lantern Glade (Req 4)
+
+### 4.1 Bands (screen units, the play area is 16:9)
+
+| Layer | File | Bounds and fit |
+|---|---|---|
+| layer-0 sky | forest-sky | cover of x -0.05..1.05, y -0.05..1.05, anchored bottom centre |
+| layer-1 hills | forest-hills | width over x -0.15..1.15, bottom at y 0.78 |
+| layer-2 far trees | forest-fartrees-a | width over x -0.1..1.1, bottom at y 0.86 |
+| layer-2 far trees | fog-1, fog-2 | width over x -0.1..0.55 and 0.45..1.1, bottom at y 0.86 |
+| layer-3 interaction | glade1-ground | width over x -0.1..1.1, bottom at y 1.02 |
+| layer-4 foreground | trunks | height over y -0.03..1.03, the left one anchored at x -0.12, the right one at x 1.12 |
+| layer-4 foreground | foliage-1, foliage-2 | width over x -0.1..0.42 and 0.58..1.1, top at y -0.02 (foliage-2 flipped) |
+| layer-4 foreground | grass-1, grass-2 | width over x -0.05..0.3 and 0.7..1.05, bottom at y 1.02 |
+
+The trunks extend past the screen edge by 12% of the width, so the head parallax (factor 0.6) never shows their edge. The lantern slots sit at x 0.31 to 0.69 of the width and y 0.4. The foliage ends above y 0.22, the grass starts below y 0.85 and the trunks end before x 0.2, so nothing in the foreground covers a slot.
+
+Whisper Glade uses the same table, with its own trunks (the mirrored Lantern Glade trunks) and its placeholders for `glade2-ground` and `forest-fartrees-b`.
+
+### 4.2 The reveal
+
+`scene/reveal.ts` (pure): `revealTarget(rule)` is `(next - 1 + lightLevel(rule)) / 4` when `next > 0`, else 0. `stepReveal(prev, rule)` returns `max(prev, revealTarget(rule))`. The light level eases on the session's `sinceLitMs`, so the reveal is eased over `uiMinLightEaseMs` (at least 300 ms, garden-level Req 17.1), and Pause freezes it. `GardenStage` keeps the value in a ref, and `frameDataOf` passes it as `accentAlpha`. A unit test checks that the reveal never goes back across a full run of lantern steps.
+
+### 4.3 The lanterns and the flicker test
+
+A lantern target carries `image` (`lantern-unlit` or `lantern-lit`, size 2.6 hit radii, pinned at the image point (0.5, 0.42), the middle of the lantern's head) and, when lit, `glow` (radius 1.15, 4 rings, alpha 0.18). `lanternColoursOf` and `setTargetColour` keep driving the light colour. Without art the placeholder disc is drawn as before.
+
+The frame e2e looks for target containers as the children of the targets layer whose first child is a Graphics, not whose only child is one. The flicker e2e samples the glow beside the lantern, at 0.8 hit radii to the side of its centre, where the image is transparent. The reading there is the glow over the scene, so the test checks that the pixel is warm (red above blue) and that the change between two readings half a flicker cycle apart is within `2 × 0.15` of the light colour (garden-level Req 17.2).
+
+## 5. What does not change
+
+There is no change to game rules, placement, dwell, the session machine, the layer table, the journey segments or any `requirements.md`. Garden-level Req 22.1 stays true: no spec makes the owner's files. Garden-level design section 9 gets one line saying that G11 is closed by this spec's task 1.
