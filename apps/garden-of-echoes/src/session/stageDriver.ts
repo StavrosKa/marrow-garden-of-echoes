@@ -262,7 +262,7 @@ const FOREST_INTERACTION: LayerRef = {
 };
 
 /** An authored slot as a point of the interaction layer (the layer of the forest table). */
-function interactionPoint(slot: SlotSpec): WorldPoint {
+export function interactionPoint(slot: SlotSpec): WorldPoint {
   return { x: slot.x, y: slot.y, ...FOREST_INTERACTION };
 }
 

@@ -11,7 +11,9 @@
 // camera mode, and it is created and started only by `startCamera`, which the click that asked for the camera calls.
 // The app's getUserMedia wrapper keeps the stream for the preview; the source keeps the tracks and stops them.
 import { TUNING, dwellView, type CalibrationState, type HitArea, type Mapping } from 'marrow/core';
-import type { CameraSourceOptions, PoseSource } from 'marrow/input';
+import type { PoseSource } from 'marrow/input';
+import { createCameraRun, type CameraRun, type CreateCameraSource } from '../input/cameraRun';
+export type { CreateCameraSource } from '../input/cameraRun';
 import type { CalibrationPointer, DebugSnapshot, HandChoice, SettingsStore } from 'marrow/react';
 import { createTonePlayer, type ToneContext, type TonePlayer } from '../audio/tonePlayer';
 import {
@@ -43,9 +45,6 @@ export type CreatePointerSource = (options: {
   readonly requestFrame: (callback: (frameTimeMs: number) => void) => number;
   readonly cancelFrame: (handle: number) => void;
 }) => PoseSource;
-
-/** The Camera Source's constructor, as the playground calls it. It matches `createCameraSource` of marrow/input. */
-export type CreateCameraSource = (options: CameraSourceOptions) => PoseSource;
 
 /** What the controller needs from the browser, passed in so that tests can replace each part. */
 export interface PlaygroundDeps {
@@ -142,8 +141,13 @@ export function createPlaygroundController(deps: PlaygroundDeps): PlaygroundCont
   let playArea: HTMLElement | null = null;
   let loop: FrameLoop | null = null;
   let pointer: PoseSource | null = null;
-  let camera: PoseSource | null = null;
-  let previewStream: MediaStream | null = null;
+  // The camera run is shared with the game (input/cameraRun.ts). A preview change redraws the page.
+  const cameraRun: CameraRun = createCameraRun({
+    basePath: deps.basePath,
+    createCameraSource: deps.createCameraSource,
+    getUserMedia: deps.getUserMedia,
+    onPreview: () => notify(),
+  });
   let pendingHand: HandChoice | null = null;
   /** A camera run waiting for its first frame, so that the frame aspect is known (Req 10.1). */
   let pendingCameraRun: { readonly hand: HandChoice } | null = null;
@@ -203,7 +207,7 @@ export function createPlaygroundController(deps: PlaygroundDeps): PlaygroundCont
       calibrationPointers,
       shown,
       completedIds,
-      previewStream,
+      previewStream: cameraRun.previewStream(),
       dimmed: dimsPlayArea(setup.screen, holding),
       oneWristHint,
     };
@@ -252,11 +256,9 @@ export function createPlaygroundController(deps: PlaygroundDeps): PlaygroundCont
     pointer = null;
   }
 
-  /** Disposes the Camera Source, detaches the preview stream (Req 5.6). The source stops its own tracks. */
+  /** Disposes the camera run: the source stops its tracks and the preview is detached (Req 5.6). */
   function disposeCamera(): void {
-    camera?.dispose();
-    camera = null;
-    previewStream = null;
+    cameraRun.dispose();
   }
 
   function simulatedConfig(): DriverConfig {
@@ -286,31 +288,7 @@ export function createPlaygroundController(deps: PlaygroundDeps): PlaygroundCont
    * camera only while it is the current one, so a stream from a replaced camera never reaches the preview.
    */
   function startCamera(): void {
-    disposeCamera();
-    const video = document.createElement('video');
-    video.muted = true;
-    video.playsInline = true;
-    const source: PoseSource = deps.createCameraSource({
-      basePath: deps.basePath,
-      video,
-      getUserMedia: (constraints) => {
-        const request = deps.getUserMedia(constraints);
-        request.then(
-          (stream) => {
-            if (camera === source) {
-              previewStream = stream;
-              notify();
-            }
-          },
-          () => undefined,
-        );
-        return request;
-      },
-    });
-    camera = source;
-    void source.start().then((outcome) => {
-      if (camera === source) send({ kind: 'cameraOutcome', outcome });
-    });
+    cameraRun.start((outcome) => send({ kind: 'cameraOutcome', outcome }));
   }
 
   function disposeSource(): void {
@@ -342,8 +320,8 @@ export function createPlaygroundController(deps: PlaygroundDeps): PlaygroundCont
 
   /** Starts a waiting camera run once its first frame exists. Called from the loop's read, on every tick. */
   function startPendingCameraRun(): void {
-    if (pendingCameraRun === null || camera === null) return;
-    const frame = camera.latest();
+    if (pendingCameraRun === null) return;
+    const frame = cameraRun.latest();
     if (frame === null) return;
     const { hand } = pendingCameraRun;
     pendingCameraRun = null;
@@ -453,8 +431,8 @@ export function createPlaygroundController(deps: PlaygroundDeps): PlaygroundCont
     renderTimes = keepDebugWindow([...renderTimes, timestampMs], timestampMs);
     // Before the first run there is no step to refresh the overlay, so the idle tick does it.
     if (driverState() === null) refreshDebugSnapshot(false);
-    const active = setup.mode === 'camera' ? camera : pointer;
-    return { paused: setup.paused, hidden, frame: active?.latest() ?? null, hitAreas: hitAreas() };
+    const frame = setup.mode === 'camera' ? cameraRun.latest() : (pointer?.latest() ?? null);
+    return { paused: setup.paused, hidden, frame, hitAreas: hitAreas() };
   }
 
   /** One animation frame of the run: the session clock, the tracking events, the round, and the drawing. */

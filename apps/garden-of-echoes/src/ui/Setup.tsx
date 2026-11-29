@@ -1,21 +1,33 @@
-// The camera setup screens (garden-level requirements 3.4; design 7.1, gap G8). The permission screen and the hand choice are
-// the marrow/react components, with their text from gardenMarrowCopy. The component requests nothing: "Use the camera" is
-// a callback, and the app requests the camera from it (Req 3.2).
+// The camera setup screens (garden-level requirements 3.2, 3.4; design 7.1, gap G8). The permission screen and the hand
+// choice are the marrow/react components, with their text from gardenMarrowCopy. The components request nothing: "Use the
+// camera" is a callback, and the App starts the camera from it (Req 3.2). The camera preview sits beside the hand choice
+// (task 13.1), and it is removed when the screen changes.
 import type { ReactElement } from 'react';
-import { CameraPermissionScreen, HandChoiceScreen, MarrowCopyProvider, SettingsProvider, type SettingsStore } from 'marrow/react';
+import {
+  CameraPermissionScreen,
+  CameraPreview,
+  HandChoiceScreen,
+  MarrowCopyProvider,
+  SettingsProvider,
+  type HandChoice,
+  type SettingsStore,
+} from 'marrow/react';
 import { gardenMarrowCopy } from '../copy/gardenMarrowCopy';
+import { PREVIEW_MAX_PX } from './CalibrationView';
 import { ThemeProvider } from './themeProvider';
 
 export interface SetupProps {
   readonly screen: 'cameraPermission' | 'handChoice';
   /** The settings store the marrow/react controls read (the hand choice stores the hand in it). */
   readonly settings: SettingsStore;
+  /** The camera's stream while the camera run has one. Shown beside the hand choice only. */
+  readonly previewStream?: MediaStream | null;
   readonly onUseCamera: () => void;
   readonly onTryWithout: () => void;
-  readonly onHandChosen: () => void;
+  readonly onHandChosen: (hand: HandChoice) => void;
 }
 
-export function Setup({ screen, settings, onUseCamera, onTryWithout, onHandChosen }: SetupProps): ReactElement {
+export function Setup({ screen, settings, previewStream = null, onUseCamera, onTryWithout, onHandChosen }: SetupProps): ReactElement {
   return (
     <ThemeProvider>
       <MarrowCopyProvider value={gardenMarrowCopy}>
@@ -24,7 +36,16 @@ export function Setup({ screen, settings, onUseCamera, onTryWithout, onHandChose
             {screen === 'cameraPermission' ? (
               <CameraPermissionScreen failure={null} onStartCamera={onUseCamera} onTryWithout={onTryWithout} />
             ) : (
-              <HandChoiceScreen onContinue={onHandChosen} />
+              <div className="garden-calibration-row">
+                <div className="garden-calibration-field">
+                  <HandChoiceScreen onContinue={onHandChosen} />
+                </div>
+                {previewStream !== null ? (
+                  <div className="garden-preview">
+                    <CameraPreview stream={previewStream} maxWidth={PREVIEW_MAX_PX} />
+                  </div>
+                ) : null}
+              </div>
             )}
           </div>
         </SettingsProvider>

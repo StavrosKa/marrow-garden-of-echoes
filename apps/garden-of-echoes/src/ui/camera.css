@@ -1,0 +1,17 @@
+/* The camera screens: the field and the preview side by side, the preview beside the field and never over it (task 13.1). */
+.garden-calibration-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.garden-calibration-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.garden-preview {
+  flex: 0 1 auto;
+  max-width: 100%;
+}

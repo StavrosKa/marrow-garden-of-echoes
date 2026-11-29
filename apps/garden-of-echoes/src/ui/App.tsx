@@ -1,31 +1,85 @@
-// The app without a ?start value (garden-level requirements 3, 20). It shows Home, runs the setup flow, and enters the
-// first stage in simulated input. The camera is requested only by the effect of "Use the camera", which runs from that
-// click. A ?start value never reaches this file: main.tsx routes it to GardenStage (Req 20.2).
-import { useRef, useState, type ReactElement } from 'react';
-import { createSettingsStore } from 'marrow/react';
+// The app without a ?start value (garden-level requirements 3, 10, 11, 20; design 10). It shows Home, the camera setup, the
+// calibration, and the stage. The camera is requested only by the "Use the camera" click, through the effect that click
+// causes. A ?start value never reaches this file: main.tsx routes it to GardenStage (Req 20.2).
+//
+// The App owns the camera play. It is disposed on Exit, on switching to simulated input, on unmount and on pagehide, so no
+// camera track outlives its screen (Req 21.4).
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { TUNING } from 'marrow/core';
+import { createCameraSource as marrowCreateCameraSource } from 'marrow/input';
+import { createSettingsStore, type HandChoice } from 'marrow/react';
+import { createCameraPlay, type CameraPlay } from '../input/cameraPlay';
+import type { CreateCameraSource } from '../input/cameraRun';
+import { calibrationDemandOf } from '../session/calibrationDemand';
 import { INITIAL_SETUP, stepSetup, type SetupEffect, type SetupEvent, type SetupState } from '../session/setupState';
 import type { StageId } from '../session/stageOrder';
-import { requestCameraAccess } from './cameraAccess';
+import { interactionPoint } from '../session/stageDriver';
+import { LANTERN_COUNT, loadLanternGlade } from '../stages/lantern-glade/content';
+import lanternJson from '../stages/lantern-glade/content.json';
+import { CalibrationView } from './CalibrationView';
+import { browserFrames } from './frames';
 import { GardenStage, SETTINGS_PREFIX } from './GardenStage';
 import { Home } from './Home';
 import { NoUsableSlot } from './NoUsableSlot';
 import { Setup } from './Setup';
 import { ThemeProvider } from './themeProvider';
 
-/** The stage that simulated input starts in: the first stage of the route. */
+/** The stage that the App starts in: the first stage of the route. */
 const FIRST_STAGE: StageId = 'lantern-glade';
+/** The play area's aspect, as GardenStage uses it. */
+const ASPECT = 16 / 9;
 const REDUCED_QUERY = '(prefers-reduced-motion:reduce)';
+
+/** The camera devices the App uses. Left out, the browser's and marrow's own. The tests pass fakes. */
+export interface AppCamera {
+  readonly createCameraSource: CreateCameraSource;
+  readonly getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>;
+}
+
+export interface AppProps {
+  readonly camera?: AppCamera;
+}
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_QUERY).matches;
 }
 
-export function App(): ReactElement {
+export function App({ camera }: AppProps = {}): ReactElement {
   const [state, setState] = useState<SetupState>(INITIAL_SETUP);
   const latest = useRef<SetupState>(INITIAL_SETUP);
+  const playRef = useRef<CameraPlay | null>(null);
   const [settings] = useState(() => createSettingsStore({ prefix: SETTINGS_PREFIX, prefersReducedMotion: prefersReducedMotion() }));
 
-  /** Applies one event: the state moves on, and each effect runs. The latest state is kept in a ref, for the async camera result. */
+  /** The camera play of this page, made on the first camera request. Its demand is the lantern round's (garden-level 13.1). */
+  function playOf(): CameraPlay {
+    if (playRef.current === null) {
+      const devices: AppCamera = camera ?? {
+        createCameraSource: marrowCreateCameraSource,
+        getUserMedia: (constraints) => navigator.mediaDevices.getUserMedia(constraints),
+      };
+      const lantern = loadLanternGlade(lanternJson);
+      const demand = calibrationDemandOf(lantern.slots.map(interactionPoint), LANTERN_COUNT, { aspect: ASPECT, sceneScale: 1 }, TUNING.hitRadius);
+      playRef.current = createCameraPlay({
+        basePath: import.meta.env.BASE_URL,
+        createCameraSource: devices.createCameraSource,
+        getUserMedia: devices.getUserMedia,
+        requestFrame: browserFrames.request,
+        cancelFrame: browserFrames.cancel,
+        playAspect: ASPECT,
+        demand,
+        tuning: TUNING,
+      });
+    }
+    return playRef.current;
+  }
+
+  /** Disposes the camera play and every track it holds. Safe to call with no play. */
+  function stopPlay(): void {
+    playRef.current?.dispose();
+    playRef.current = null;
+  }
+
+  /** Applies one event: the state moves on, and each effect runs. The latest state is kept in a ref, for the async results. */
   function send(event: SetupEvent): void {
     const step = stepSetup(latest.current, event);
     latest.current = step.state;
@@ -34,15 +88,38 @@ export function App(): ReactElement {
   }
 
   function run(effect: SetupEffect): void {
-    if (effect.kind === 'requestCamera') {
-      void requestCameraAccess().then((outcome) => send({ kind: 'cameraOutcome', outcome }));
+    switch (effect.kind) {
+      case 'startCamera':
+        // Called from the click of "Use the camera": the Camera Source asks for the camera first thing (Req 3.2).
+        playOf().start((outcome) => send({ kind: 'cameraOutcome', outcome }));
+        return;
+      case 'stopCamera':
+        stopPlay();
+        return;
+      case 'beginCalibration':
+        playOf().beginCalibration(effect.hand);
+        return;
+      case 'retryCalibration':
+        playRef.current?.retryCalibration();
+        return;
+      case 'recoverCamera':
+        playOf().recover((outcome) => send({ kind: 'cameraOutcome', outcome }));
+        return;
     }
   }
 
-  /** Exit from the stage's Pause screen goes to Home (Req 24.5). The setup flow starts again at Home. */
+  // The camera is released when the page is left and when the App goes away (Req 21.4).
+  useEffect(() => {
+    window.addEventListener('pagehide', stopPlay);
+    return () => {
+      window.removeEventListener('pagehide', stopPlay);
+      stopPlay();
+    };
+  }, []);
+
+  /** Exit from the stage's Pause screen goes to Home (Req 24.5). */
   function leave(): void {
-    latest.current = INITIAL_SETUP;
-    setState(INITIAL_SETUP);
+    send({ kind: 'exit' });
   }
 
   if (state.screen === 'home') {
@@ -52,11 +129,27 @@ export function App(): ReactElement {
       </ThemeProvider>
     );
   }
-  if (state.screen === 'simulated') {
+  if (state.screen === 'cameraPermission' || state.screen === 'handChoice') {
     return (
-      <ThemeProvider>
-        <GardenStage stage={FIRST_STAGE} onNoSlot={() => send({ kind: 'noSlot' })} settings={settings} onExit={leave} />
-      </ThemeProvider>
+      <Setup
+        screen={state.screen}
+        settings={settings}
+        previewStream={playRef.current?.previewStream() ?? null}
+        onUseCamera={() => send({ kind: 'useCamera' })}
+        onTryWithout={() => send({ kind: 'tryWithout' })}
+        onHandChosen={(hand: HandChoice) => send({ kind: 'handChosen', hand })}
+      />
+    );
+  }
+  if (state.screen === 'calibrating') {
+    return (
+      <CalibrationView
+        play={playRef.current}
+        settings={settings}
+        onCalibrated={() => send({ kind: 'calibrated' })}
+        onRetry={() => send({ kind: 'retryCalibration' })}
+        onTryWithout={() => send({ kind: 'tryWithout' })}
+      />
     );
   }
   if (state.screen === 'noUsableSlot') {
@@ -66,13 +159,5 @@ export function App(): ReactElement {
       </ThemeProvider>
     );
   }
-  return (
-    <Setup
-      screen={state.screen}
-      settings={settings}
-      onUseCamera={() => send({ kind: 'useCamera' })}
-      onTryWithout={() => send({ kind: 'tryWithout' })}
-      onHandChosen={() => send({ kind: 'handChosen' })}
-    />
-  );
+  return <GardenStage stage={FIRST_STAGE} onNoSlot={() => send({ kind: 'noSlot' })} settings={settings} onExit={leave} />;
 }

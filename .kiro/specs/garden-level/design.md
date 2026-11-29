@@ -594,3 +594,23 @@ Accepted: every recommendation in the previous version of this section. The deta
 **G11. `world-view/pixi` has no texture port.** `GraphicsLike` draws shapes only, so the sprite slot returns `ShapeSpec` placeholders in this spec. Replacing a placeholder with the owner's PNG file needs a texture port in `world-view/pixi`. That is a public-API change to `world-view`. It needs the owner's approval in the art pass, and this spec does not make it.
 
 The owner's art arrives between 2026-11-26 and 2026-11-29. The slot names in section 2.9 are the file names of `art-and-motion.md`, so the files drop in by name.
+
+## 10. Camera path
+
+The camera path has three parts.
+
+- `session/inputFrame.ts` (pure): steps 1 to 6 of the playground's frame driver. These are the clocks, tracking, head view, the pointer filter, calibration, the mapping and the screen pointers. It imports marrow/core only.
+- `input/cameraRun.ts` (app, DOM): the camera source with its base path, the `getUserMedia` wrapper that keeps the preview stream, and the dispose calls. The playground and the game both use it.
+- `input/cameraPlay.ts` (app, DOM): one animation-frame loop. It runs `stepInputFrame` from the first camera frame until dispose, and hands each step to the mounted stage.
+
+Dwell stays in the playground (`dev/frameDriver.ts`). The game dwells through `stepGarden`.
+
+Frame order in camera mode:
+
+1. Read the newest camera frame. A frame is new when its reference was not seen before.
+2. Take the presence delta from the raw delta and the pause and hidden flags. `stepTracking` gives the hold, and the session delta follows the hold.
+3. While calibrating, the calibration steps with the consumed frame. Otherwise the pointer filter and the calibrated mapping give the screen pointers.
+4. Head view comes from the calibrated neutral head. Skip gives (0, 0). The offset is scaled by the motion level.
+5. The stage runs `stepGarden`. It gets the pointers, with none during a hold, the suspension flags and the session delta. Placement happens once per round, with the calibrated grids.
+6. The low-rate watch counts new frames on the presence clock.
+7. Drawing: Pixi draws each frame. The loop writes the DOM markers, rings and orbs. React renders only when the state changes.

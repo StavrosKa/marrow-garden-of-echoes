@@ -7,21 +7,21 @@ import { colourNumber, GREY_TOKENS, SHAPE_TOKENS, theme, type ThemeToken } from 
 
 /** The line of art-and-motion.md that gives each token group (1-based, as an editor counts). */
 const SOURCE_LINE: Record<ThemeToken, number> = {
-  grey0: 51,
-  grey1: 51,
-  grey2: 51,
-  grey3: 51,
-  grey4: 51,
-  grey5: 51,
-  grey6: 51,
-  grey7: 51,
-  night: 41,
-  lanternWarm: 43,
-  lanternGlow: 43,
+  grey0: 52,
+  grey1: 52,
+  grey2: 52,
+  grey3: 52,
+  grey4: 52,
+  grey5: 52,
+  grey6: 52,
+  grey7: 52,
+  night: 42,
+  lanternWarm: 44,
+  lanternGlow: 44,
 };
 
 /** The focus ring rule of art-and-motion.md: 3 px of the glow outside a 2 px night gap (1-based). */
-const FOCUS_RING_LINE = 58;
+const FOCUS_RING_LINE = 59;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** From apps/garden-of-echoes/src/ui to the repository root. */
 const REPO_ROOT = path.resolve(HERE, '..', '..', '..', '..');
@@ -42,7 +42,7 @@ describe('theme tokens', () => {
     expect(values).toEqual([...values].sort((a, b) => a - b));
   });
 
-  it('the focus ring colour is the glow of art-and-motion.md (line 58)', () => {
+  it('the focus ring colour is the glow of art-and-motion.md (line 59)', () => {
     const lines = readFileSync(path.join(REPO_ROOT, '.kiro', 'steering', 'art-and-motion.md'), 'utf8').split(/\r?\n/);
     expect((lines[FOCUS_RING_LINE - 1] ?? '').toUpperCase()).toContain(theme.lanternGlow.toUpperCase());
   });

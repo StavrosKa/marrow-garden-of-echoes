@@ -2433,4 +2433,55 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Est. Credits Used: not measured in this session, so it is not given here.
 - Elapsed time: about 35 min for this turn, estimated from the clock (about 22:45 to about 23:20 local).
 
+## 2026-11-29 - garden-level task 13.1, start the camera from Home and mount calibration (step 0 and 13.1)
+
+- Kiro feature used: spec task execution (model: Claude Haiku 5.5, Medium), step 0 and task 13.1, after the owner's OK of the plan and its answers. Commit: "Start the camera from Home and mount calibration (13.1)", pushed to origin main. 13.2 to 13.4 are not started.
+- Step 0: `tasks.md` has task 13 with 13.1 to 13.4 and their `_Requirements_` lines. 11.8 reads "moved to 13.4", and its closing sentence now points to task 13, so it no longer says a later spec does it. `design.md` has section 10, "Camera path", with the pipeline location and the frame order. `requirements.md` is unchanged.
+- What was built:
+  - `session/inputFrame.ts` (new, pure): steps 1 to 6 of the playground's frame driver, moved with no change of behaviour. It imports marrow/core only, so the purity rules of session/ apply with no exception.
+  - `dev/frameDriver.ts`: keeps the dwell (step 7) and the frame loop. It re-exports the same names, so the playground's imports did not change.
+  - `input/cameraRun.ts` (new, app folder, not pure): the camera wiring that was in `playgroundController.ts`: the video element, the getUserMedia wrapper that keeps the preview stream of the current run, and dispose. The playground calls it. Its behaviour and its tests are unchanged.
+  - `input/cameraPlay.ts` (new): one animation-frame loop from the camera start until dispose. It holds the pipeline state, so calibration keeps its state across screens. `wristsOf` moved here.
+  - `session/calibrationDemand.ts` (new, pure): the demand of one calibration. It uses the lantern-glade slots (6 slots, N = 4). Whisper-glade places two spirits at a time, so lantern-glade needs the most targets at once, as the owner chose.
+  - `dev/playground`: no other change.
+  - `session/stageDriver.ts`: `interactionPoint` is exported, so the demand reads the same slot points as placement.
+  - `session/setupState.ts` (rewritten, pure): screens home, cameraPermission, handChoice, calibrating, stage and noUsableSlot, with a mode of camera or simulated. The simulated screen is now `stage`. The hand choice keeps the hand. A denied or missing camera enters simulated input with its failure (Req 3.3). Retry in camera mode runs `retryCalibration` (the task 10.4 wording). The Recalibrate and Recover events exist with their effects, and 13.3 uses them.
+  - `ui/App.tsx`: owns the camera play. It starts the camera from the "Use the camera" click. It disposes the camera on "Try without camera", Exit, unmount and pagehide. An optional `camera` prop lets the tests pass fakes.
+  - `ui/CalibrationView.tsx` (new) and `ui/camera.css` (new): marrow's `CalibrationScreen` with `CalibrationExplainer` and the preview beside the field. Calibration completion goes to the stage.
+  - `ui/Setup.tsx`: passes the chosen hand through, and shows the preview beside the hand choice. The preview width is 320 px, the value the playground uses.
+  - Deleted, as approved: `ui/cameraAccess.ts` and `ui/cameraAccess.test.ts`.
+- Decision for 13.1 only: calibration completes into the stage in simulated input, and the camera is stopped (`calibrated` effect). The camera stage comes in 13.2 and 13.3, so the calibrated grids are not used yet. This is the reason the label shows after calibration in this commit.
+- Mapping of the assertions of `cameraAccess.test.ts`, old name to new test:
+  - "3.2: a granted request is ready, and every track is stopped at once" becomes "3.2: the outcome of the current run reaches the caller" (`input/cameraRun.test.ts`). The ready-to-hand-choice step is "ready leads to the hand choice; the chosen hand starts calibration..." (`ui/cameraPath.test.tsx`). The tracks stopping is "switching to simulated input stops every track" (`ui/cameraTracks.test.tsx`). The "stopped at once" part is dropped: it described the stub that is removed. The camera is now live while its setup runs, and a test checks that.
+  - "3.3: a refused request is a denial" becomes "3.3: a denied camera reports denied" (`input/cameraRun.test.ts`, with marrow's real Camera Source and a getUserMedia that refuses with NotAllowedError), and "a denied camera shows the simulated label" (`ui/cameraPath.test.tsx`). SecurityError is also a denial in marrow's Camera Source (`cameraSource.test.ts`, "start: each failure gives its outcome").
+  - "3.3: any other failure is a missing camera" becomes "a missing camera reports no-camera" (`input/cameraRun.test.ts`) and "a missing camera shows the simulated label" (`ui/cameraPath.test.tsx`).
+  - "3.3: without a media API the outcome is no camera, and nothing throws" becomes "without a media API the outcome is no-camera, and nothing throws" (`input/cameraRun.test.ts`). Marrow's `cameraSource.test.ts`, "no getUserMedia at all gives no-camera and calls nothing", covers the same case.
+  - "3.3: failureOf reads the error name" has no helper now. Its name mapping is covered by the denial and missing-camera tests above and by marrow's "each failure gives its outcome" group.
+- Other test changes, with reasons:
+  - `session/setupState.test.ts` is rewritten for the new screens and effects. Every case of the old file has a case in the new one, and the cases that asserted the old hand-choice-to-simulated path and the simulated retry now assert the new flow.
+  - `ui/cameraTracks.test.tsx` (task 12.5) keeps its three test names. Its helper runs the camera flow, and the "stopped at once" assertion is replaced by "live during setup, stopped when the camera is left". The late-stream test uses marrow's real Camera Source, so the stop of a stream that arrives after unmount is checked in the code that does it.
+  - `ui/theme.test.ts`: this was already failing on `main`, before this change. The owner's commit `47b96f4` added lines to `.kiro/steering/art-and-motion.md`, and the test reads fixed line numbers. Every hex value is now one line lower: the grey ramp is on line 52, night on 42, lanternWarm and its glow on 44, and the focus ring on 59. Only the line constants and the title of the focus-ring test changed. The assertions did not change.
+- New tests:
+  - `session/setupState.test.ts`: 20 cases.
+  - `input/cameraRun.test.ts`: 8 cases, three of them with marrow's real Camera Source.
+  - `ui/cameraPath.test.tsx`: 7 cases with a fake camera. They cover the request inside the click, ready to hand choice to calibration (the sentence and the ring show), denied and missing cameras with the label, "Try without camera" disposing the camera, and pagehide.
+  - `ui/cameraTracks.test.tsx`: 4 cases, as above.
+- The playground's tests (`dev/`) pass unchanged.
+- Dependency rules: no entry in `eslint.config.js` or `tests/dependency-graph.test.ts` changed. `input/` imports marrow entry points and app code only, and `session/inputFrame.ts` passes the pure rules with no exception.
+- Gates on the final tree, one after another:
+  - `npm run typecheck`: exit 0.
+  - `npm run lint`: exit 0.
+  - `npm test`: 159 files and 1932 tests passed, exit 0, 1 min 47 s.
+  - `npm run test:e2e`: exit 0 from the npm command. Playwright reported 24 passed and 2 failed in one run: the "head offset" test of `tests/e2e/lantern-frame.spec.ts` (11.7) and the "Whisper Glade arrival" test of the same file, which timed out waiting for a selector. The run before it had 25 passed and 1 failed (the head-offset test). The same file passes alone with one worker: 6 of 6 in 2.0 min, and the head-offset test passes 5 of 5 runs alone.
+  - The head-offset test also fails on `main` (8fb39ba) in the same full parallel run, checked in a throwaway worktree that I removed afterwards: 25 passed, 1 failed. So the failure is a timing flake under parallel load, and it predates this change. No test was weakened or skipped.
+- Mistakes in this session, both fixed:
+  - One command wrote its output with a `>` redirect into the repo root (`.scratch-npmtest.txt`). The rules forbid that. The file was deleted at once, and nothing from it was committed.
+  - The first e2e run failed two garden-level tests. "Try without camera" on Home had stopped entering simulated input, because the new flow left Home out of the screens that offer it. Requirement 3.3 says Home offers it. The flow now includes Home, and the unit test that had encoded the wrong behaviour now checks it.
+- Encoding: no BOM and no mojibake in the 19 changed or added files.
+- Open items:
+  - Req 3.5 gap, unchanged: Escape stays off the camera setup screens, as the owner decided, and the gap is recorded here.
+  - The calibration-to-simulated hand-over in this commit is temporary. 13.2 and 13.3 replace it.
+  - The head-offset e2e test is timing-sensitive under parallel load on `main`, and the owner may want to look at its wait.
+- Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
+
 
