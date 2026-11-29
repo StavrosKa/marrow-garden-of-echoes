@@ -2484,4 +2484,29 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
   - The head-offset e2e test is timing-sensitive under parallel load on `main`, and the owner may want to look at its wait.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 
+## 2026-11-29 - garden-level task 13.2, place targets from the calibrated reach
+
+- Kiro feature used: spec task execution (model: Claude Haiku 5.5, Medium), task 13.2 only. Commit: "Place targets from the calibrated reach (13.2)".
+- What changed:
+  - `session/setupState.ts`: calibration completion now goes to the stage in camera mode, with no effect. The camera stays on. The 13.1 hand-over to simulated input is removed.
+  - `ui/GardenStage.tsx`: a new optional prop `calibrated` (`CalibratedReach`: grids, active wrists, mapping). `environment()` takes it. With no calibration (simulated input and `?start`) the reach is the whole frame, as before. The reach is read when the stage mounts.
+  - `ui/App.tsx`: passes the calibrated reach to the stage in camera mode, read from the camera play's state.
+- Answers the brief asked for:
+  - The resting band already works on calibrated grids. `placeRound` gives the grids, the active wrists and the mapping to `planPlacement`, and the band rule uses only those inputs. Nothing new is wired. The test below checks the case where every slot is usable.
+  - "No usable slot" is reachable: a calibrated grid with no usable slot makes the stage driver emit `noSlot`, and the App shows the no-usable-slot screen. Retry runs `retryCalibration`, and "Try without camera" enters simulated input (both already tested in `setupState.test.ts`).
+- Still open for 13.3: the stage still gets its pointers from the mouse (the camera pointers come in 13.3), and the label still shows in camera mode. So the camera stage is not yet playable with the hand.
+- Tests (`stages/shared/calibratedPlacement.test.ts`, new, 5 cases):
+  - 10.1, the owner's test in screen terms: a grid valid only on the camera's left half places all four lantern targets on the screen's right half, through the mirrored mapping. The check uses the screen positions of the placed points.
+  - 10.2: every placed centre lies inside the play area. It holds, so the task did not stop. The fixture mapping has gain 1 and the play-area centre, not a transform from a calibration run. A calibrated transform could place a centre outside the area, and the test would catch it. The fixture does not show that case.
+  - 10.3 and 10.5: a grid valid everywhere places simultaneously with no band slot.
+  - 10.6: a grid valid nowhere gives `none`, with no points.
+  - 10.6 at the stage: the real stage driver, with the calibrated reach of no usable slot, emits `noSlot`.
+- The `setupState.test.ts` case for calibration hand-over changed: it now asserts camera mode with no effect, instead of simulated input with `stopCamera`.
+- Gates on the final tree, one after another:
+  - `npm run typecheck`: exit 0.
+  - `npm run lint`: exit 0.
+  - `npm test`: 160 files and 1937 tests passed.
+  - `npm run test:e2e`: 24 passed, 2 failed. The failures are `lantern-frame.spec.ts` "the drawn lanterns sit on their hit centres at a tall window" and the head-offset test (11.7). The same file passes alone with one worker, 6 of 6, in 2.2 min. The stage's reach for `?start` is unchanged (the same values as before), so these are the parallel-load flakes recorded in the 13.1 entry. The tall-window test was not run on `main`.
+- Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
+
 

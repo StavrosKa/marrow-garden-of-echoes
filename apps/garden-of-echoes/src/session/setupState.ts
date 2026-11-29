@@ -112,10 +112,9 @@ export function stepSetup(state: SetupState, event: SetupEvent): SetupStep {
       return { state: { ...state, screen: 'calibrating' }, effects: [{ kind: 'beginCalibration', hand: event.hand }] };
 
     case 'calibrated':
-      // Placement with the calibrated grids comes in 13.2, and play with the camera in 13.3. Until then, calibration hands
-      // over to the stage in simulated input, and the camera is stopped (Req 21.4).
+      // The stage places its targets from the calibrated reach (13.2). The camera stays in camera mode.
       if (state.screen !== 'calibrating') return unchanged(state);
-      return { state: { ...state, screen: 'stage', mode: 'simulated' }, effects: [{ kind: 'stopCamera' }] };
+      return unchanged({ ...state, screen: 'stage' });
 
     case 'noSlot':
       return state.screen === 'stage' ? unchanged({ ...state, screen: 'noUsableSlot' }) : unchanged(state);

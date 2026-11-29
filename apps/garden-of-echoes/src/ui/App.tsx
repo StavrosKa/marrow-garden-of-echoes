@@ -18,7 +18,7 @@ import { LANTERN_COUNT, loadLanternGlade } from '../stages/lantern-glade/content
 import lanternJson from '../stages/lantern-glade/content.json';
 import { CalibrationView } from './CalibrationView';
 import { browserFrames } from './frames';
-import { GardenStage, SETTINGS_PREFIX } from './GardenStage';
+import { GardenStage, SETTINGS_PREFIX, type CalibratedReach } from './GardenStage';
 import { Home } from './Home';
 import { NoUsableSlot } from './NoUsableSlot';
 import { Setup } from './Setup';
@@ -159,5 +159,21 @@ export function App({ camera }: AppProps = {}): ReactElement {
       </ThemeProvider>
     );
   }
-  return <GardenStage stage={FIRST_STAGE} onNoSlot={() => send({ kind: 'noSlot' })} settings={settings} onExit={leave} />;
+  return (
+    <GardenStage
+      stage={FIRST_STAGE}
+      onNoSlot={() => send({ kind: 'noSlot' })}
+      settings={settings}
+      onExit={leave}
+      calibrated={state.mode === 'camera' ? calibratedOf(playRef.current) : null}
+    />
+  );
+}
+
+/** The reach of the finished calibration, or null before it completes (task 13.2). */
+function calibratedOf(play: CameraPlay | null): CalibratedReach | null {
+  const state = play?.state() ?? null;
+  const result = state?.calibration.result ?? null;
+  if (state === null || result === null) return null;
+  return { grids: result.grids, activeWrists: state.config.activeWrists, mapping: state.mapping };
 }

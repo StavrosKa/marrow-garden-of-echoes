@@ -82,11 +82,11 @@ describe('the setup flow (requirements 3.1 to 3.3)', () => {
     expect(effects).toEqual(['beginCalibration']);
   });
 
-  it('13.1: calibration hands over to the stage in simulated input, and the camera stops (Req 21.4)', () => {
+  it('13.2: calibration hands over to the stage in camera mode, with no effect (the stage places from the calibrated reach)', () => {
     const { state, effects } = run([{ kind: 'calibrated' }], at('calibrating'));
     expect(state.screen).toBe('stage');
-    expect(state.mode).toBe('simulated');
-    expect(effects).toEqual(['stopCamera']);
+    expect(state.mode).toBe('camera');
+    expect(effects).toEqual([]);
   });
 
   it('10.6: a stage with no usable slot shows the no-usable-slot screen', () => {

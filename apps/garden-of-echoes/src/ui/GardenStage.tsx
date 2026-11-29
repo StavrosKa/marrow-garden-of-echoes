@@ -12,6 +12,7 @@ import {
   stepHeadView,
   TUNING as MARROW_TUNING,
   type HeadViewInput,
+  type Mapping,
   type MotionLevel,
   type PointerInput,
   type PoseLandmarks,
@@ -147,9 +148,19 @@ export function titleOpacity(timerMs: number): number {
   return Math.max(0, Math.min(1, elapsed / fade, timerMs / fade));
 }
 
+/**
+ * The reach a calibration gives the stage (task 13.2): the comfort grids of the active wrists, and the calibrated mapping.
+ * Simulated input and ?start have no calibration, so they use the whole frame.
+ */
+export interface CalibratedReach {
+  readonly grids: GardenEnv['reach']['grids'];
+  readonly activeWrists: GardenEnv['reach']['activeWrists'];
+  readonly mapping: Mapping;
+}
+
 /** The content and the reach of a run, built once for the screen. */
-function environment(): GardenEnv {
-  const reach = wholeFrameReach(ASPECT);
+function environment(calibrated: CalibratedReach | null): GardenEnv {
+  const reach: CalibratedReach = calibrated ?? { ...wholeFrameReach(ASPECT), activeWrists: SIMULATED_WRISTS };
   return {
     content: {
       lantern: loadLanternGlade(lanternJson),
@@ -159,7 +170,7 @@ function environment(): GardenEnv {
         bloom: loadBloom(bloomJson),
       },
     },
-    reach: { grids: reach.grids, activeWrists: SIMULATED_WRISTS, mapping: reach.mapping, frame: { aspect: ASPECT, sceneScale: 1 } },
+    reach: { grids: reach.grids, activeWrists: reach.activeWrists, mapping: reach.mapping, frame: { aspect: ASPECT, sceneScale: 1 } },
   };
 }
 
@@ -189,6 +200,8 @@ export interface GardenStageProps {
   readonly onExit?: () => void;
   /** The settings store of the app. Left out, the stage keeps its own store of the same key. */
   readonly settings?: SettingsStore;
+  /** The calibrated reach of camera mode (task 13.2). Left out, the stage places from the whole frame. */
+  readonly calibrated?: CalibratedReach | null;
 }
 
 export function GardenStage(props: GardenStageProps): ReactElement {
@@ -221,6 +234,9 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   // data-timer-ms on the stage element.
   const sessionClockRef = useRef(0);
   const envRef = useRef<GardenEnv | null>(null);
+  // The calibrated reach the stage places from. The frame loop reads it when a run starts (on mount, or on a restart).
+  const calibratedRef = useRef<CalibratedReach | null>(props.calibrated ?? null);
+  calibratedRef.current = props.calibrated ?? null;
   const audioRef = useRef<GardenAudio | null>(null);
   const sceneRef = useRef<SceneManager | null>(null);
   const [, redraw] = useReducer((count: number) => count + 1, 0);
@@ -228,7 +244,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   useEffect(() => {
     const area = playRef.current;
     if (area === null) return undefined;
-    const env = environment();
+    const env = environment(calibratedRef.current);
     envRef.current = env;
     const segments = loadSegments(segmentsJson);
     gameRef.current = createGarden(segments, randomSeed());
