@@ -15,3 +15,29 @@
   flex: 0 1 auto;
   max-width: 100%;
 }
+
+/* The preview and its skeleton share one box. The skeleton takes the preview's mirror, so its coordinates are the camera's. */
+.garden-preview-box {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.garden-skeleton {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+
+.garden-skeleton__line {
+  stroke: var(--marrow-color-text);
+  stroke-width: 0.006;
+  stroke-linecap: round;
+}
+
+.garden-skeleton__dot {
+  fill: var(--marrow-color-aura);
+}

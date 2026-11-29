@@ -135,6 +135,7 @@ export function App({ camera }: AppProps = {}): ReactElement {
         screen={state.screen}
         settings={settings}
         previewStream={playRef.current?.previewStream() ?? null}
+        frameOf={() => playRef.current?.frame() ?? null}
         onUseCamera={() => send({ kind: 'useCamera' })}
         onTryWithout={() => send({ kind: 'tryWithout' })}
         onHandChosen={(hand: HandChoice) => send({ kind: 'handChosen', hand })}

@@ -2598,6 +2598,21 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
   - Whisper: a right-hand reach that serves both spirits and both path options at distinct points exists (`searchBox`, width 0.5). A reach that serves one spirit slot goes to the no-usable-slot screen at the start of Whisper Glade.
 - The earlier tests: `stages/shared/calibratedPlacement.test.ts` 10.1 (a left-half grid puts its targets on the right half) still passes. `sharedPoints.test.ts` and `GardenStage.lanterns.test.tsx` still pass with the new slots.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
+
+## 2026-11-29 - garden-level commit C, the skeleton over the camera preview
+
+- Kiro feature used: spec task execution (model: Claude Haiku 5.5, Medium), the owner's commit C, approved as planned. Commit: "Draw the tracker's skeleton over the camera preview (C)".
+- What was built:
+  - `input/cameraPlay.ts`: a `frame()` accessor, the newest frame of the current camera run, as the plan approved.
+  - `ui/CameraSkeleton.tsx` (new): the preview with an SVG over it, in the same box. It draws a dot for each valid landmark (nose, both shoulders, both wrists), a line between the shoulders, and a line from each shoulder to its wrist. Invalid landmarks and the lines that need them are hidden. Both arms are drawn the same way.
+  - The overlay takes the preview's mirror (`scaleX(-1)`, in `ui/camera.css`), so its coordinates are the camera's and the dots line up with the picture.
+  - Per-frame cost: the elements are created once. A `requestAnimationFrame` loop reads the frame and writes the attributes through refs. React does not render during the loop. A Profiler test checks this.
+  - Where it is drawn: the hand-choice screen (`Setup`) and the calibration screen (`CalibrationView`). `PREVIEW_MAX_PX` now lives in `CameraSkeleton.tsx`, and `CalibrationView` re-exports it.
+  - No change under `packages/`. marrow's `CameraPreview` is used as it is.
+- Tests (`ui/CameraSkeleton.test.tsx`, jsdom, fake frames, 7 cases): a moved wrist moves its dot; an invalid wrist hides its dot and its arm line, and the other arm stays drawn; both arms take the same coordinates; the shoulder line shows only while both shoulders are valid; no frame hides everything; the loop causes no React render across 20 frames; the overlay's CSS carries `scaleX(-1)`.
+- Mirroring was checked by reading the rule, not on a real camera. The camera check will show whether the dots sit on the hands.
+- Gates on this commit's tree, one after another: typecheck and lint exit 0. `npm test` 167 files and 1970 tests passed. `npm run test:e2e`: 25 passed and 1 failed, the head-offset test (11.7), the known parallel-load flake (it passed 3 of 3 alone before this commit).
+- Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 - Est. Credits Used and elapsed time: not measured in this session, so they are not given here.
 

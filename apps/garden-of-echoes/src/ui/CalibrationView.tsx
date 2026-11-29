@@ -4,16 +4,16 @@
 // The orbs of marrow's CalibrationScreen are React, so this screen re-renders on every camera frame, as the playground's
 // calibration screen does. Stage play uses DOM writes instead (task 13.3).
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { CalibrationScreen, CameraPreview, MarrowCopyProvider, SettingsProvider, type CalibrationPointer, type SettingsStore } from 'marrow/react';
+import { CalibrationScreen, MarrowCopyProvider, SettingsProvider, type CalibrationPointer, type SettingsStore } from 'marrow/react';
 import type { CameraPlay } from '../input/cameraPlay';
+import { CameraSkeleton, PREVIEW_MAX_PX } from './CameraSkeleton';
 import type { InputFrameStep } from '../session/inputFrame';
 import { gardenMarrowCopy } from '../copy/gardenMarrowCopy';
 import { CalibrationExplainer } from './CalibrationExplainer';
 import { ThemeProvider } from './themeProvider';
 import './camera.css';
 
-/** The largest width of the camera preview in CSS px (garden-level 13.1; the playground uses the same value). */
-export const PREVIEW_MAX_PX = 320;
+export { PREVIEW_MAX_PX };
 
 export interface CalibrationViewProps {
   /** The camera play whose steps are shown. Null before the camera exists: nothing is drawn. */
@@ -87,7 +87,7 @@ export function CalibrationView({ play, settings, onCalibrated, onRetry, onTryWi
             </div>
             {stream !== null ? (
               <div className="garden-preview">
-                <CameraPreview stream={stream} maxWidth={PREVIEW_MAX_PX} />
+                <CameraSkeleton stream={stream} frameOf={() => play.frame()} />
               </div>
             ) : null}
           </div>

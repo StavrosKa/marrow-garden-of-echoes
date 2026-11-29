@@ -61,6 +61,7 @@ function playWith(wrist: WristId, base: InputFrameStep) {
     subscribe: () => () => undefined,
     state: () => current.state,
     last: () => current,
+    frame: () => null,
     previewStream: () => null,
     dispose: () => undefined,
   };

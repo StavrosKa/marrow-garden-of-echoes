@@ -2,6 +2,7 @@
 // the input pipeline state (session/inputFrame.ts). The loop starts with the camera and runs until dispose, so calibration
 // and the stage read the same pipeline: the calibration keeps its state when the stage mounts (Req 11, 13.1). Each
 // animation frame gives its step to the listeners. Only the two calls of a click (`start`, `recover`) touch the camera.
+import type { PoseFrame } from 'marrow/core';
 import type { HandChoice } from 'marrow/react';
 import type { Demand, Tuning, WristId } from 'marrow/core';
 import { applyInputAction, createInputState, stepInputFrame, type InputFrameStep, type InputState } from '../session/inputFrame';
@@ -48,6 +49,8 @@ export interface CameraPlay {
   subscribe(listener: CameraPlayListener): () => void;
   /** The state of the last frame, or null before calibration has a frame. */
   state(): InputState | null;
+  /** The newest camera frame of the current run, for the preview skeleton (commit C). Null before the first frame. */
+  frame(): PoseFrame | null;
   /** The last frame's step, or null. */
   last(): InputFrameStep | null;
   /** The camera's stream while a run has one, for the preview. */
@@ -138,6 +141,7 @@ export function createCameraPlay(deps: CameraPlayDeps): CameraPlay {
       };
     },
     state: () => state,
+    frame: () => run.latest(),
     last: () => last,
     previewStream: () => run.previewStream(),
     dispose() {

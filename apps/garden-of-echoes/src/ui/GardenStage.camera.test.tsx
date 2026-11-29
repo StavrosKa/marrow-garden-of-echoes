@@ -65,6 +65,7 @@ function stubPlay(step: InputFrameStep): CameraPlay {
     setPaused: () => undefined,
     subscribe: () => () => undefined,
     state: () => step.state,
+    frame: () => null,
     last: () => step,
     previewStream: () => null,
     dispose: () => undefined,

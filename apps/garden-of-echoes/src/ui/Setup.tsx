@@ -5,7 +5,6 @@
 import type { ReactElement } from 'react';
 import {
   CameraPermissionScreen,
-  CameraPreview,
   HandChoiceScreen,
   MarrowCopyProvider,
   SettingsProvider,
@@ -13,7 +12,8 @@ import {
   type SettingsStore,
 } from 'marrow/react';
 import { gardenMarrowCopy } from '../copy/gardenMarrowCopy';
-import { PREVIEW_MAX_PX } from './CalibrationView';
+import type { PoseFrame } from 'marrow/core';
+import { CameraSkeleton } from './CameraSkeleton';
 import { ThemeProvider } from './themeProvider';
 
 export interface SetupProps {
@@ -22,12 +22,14 @@ export interface SetupProps {
   readonly settings: SettingsStore;
   /** The camera's stream while the camera run has one. Shown beside the hand choice only. */
   readonly previewStream?: MediaStream | null;
+  /** The newest camera frame, for the skeleton over the preview (commit C). */
+  readonly frameOf?: () => PoseFrame | null;
   readonly onUseCamera: () => void;
   readonly onTryWithout: () => void;
   readonly onHandChosen: (hand: HandChoice) => void;
 }
 
-export function Setup({ screen, settings, previewStream = null, onUseCamera, onTryWithout, onHandChosen }: SetupProps): ReactElement {
+export function Setup({ screen, settings, previewStream = null, frameOf = () => null, onUseCamera, onTryWithout, onHandChosen }: SetupProps): ReactElement {
   return (
     <ThemeProvider>
       <MarrowCopyProvider value={gardenMarrowCopy}>
@@ -42,7 +44,7 @@ export function Setup({ screen, settings, previewStream = null, onUseCamera, onT
                 </div>
                 {previewStream !== null ? (
                   <div className="garden-preview">
-                    <CameraPreview stream={previewStream} maxWidth={PREVIEW_MAX_PX} />
+                    <CameraSkeleton stream={previewStream} frameOf={frameOf} />
                   </div>
                 ) : null}
               </div>
