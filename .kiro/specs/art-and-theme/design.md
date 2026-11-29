@@ -53,7 +53,7 @@ A target container holds its Graphics first (the disc, or the glow), then its sp
 - `scene/artStore.ts` (browser): `startArtLoading(baseUrl)` loads each file with `new Image()` and `decode()`, and derives the grey version on a canvas with `getImageData` and `putImageData`. `artOf(name)` returns `{ colour, grey?, width, height, flipX }` or `undefined`. `artReady()` resolves when every file has loaded or failed. A failure logs one warning.
 - `spriteSlot(name)` adds `image` when `artOf(name)` has one, and keeps the placeholder `drawable`.
 - `main.tsx` calls `startArtLoading` before the first render. `GardenStage` waits for `artReady()` or `ART_WAIT_MS` (tune, 4000 ms in `session/tuning.ts`), whichever comes first, before it builds a scene.
-- The wash amount `greyWash` is 0.15, in `session/tuning.ts` (tune). `night2` (`#142257`) is added to `ui/theme.ts` from the steering line.
+- The wash amount `greyWash` is 0.15, in `session/tuning.ts` (tune). The wash colour `night2` (`#142257`) is the constant `GREY_WASH_HEX` in `scene/artStore.ts`, checked against the steering line by a test. It is not a token in `ui/theme.ts`, because a `night2` token would turn on the `night2` fill of the forest's layer-1 and hide the sky (owner's decision, 2026-11-29).
 
 ## 4. The Lantern Glade (Req 4)
 

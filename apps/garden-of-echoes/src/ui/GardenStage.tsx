@@ -28,6 +28,7 @@ import type { InputFrameStep } from '../session/inputFrame';
 import type { ProjectionFrame } from 'world-view';
 import { TUNING as WORLD_TUNING } from 'world-view';
 import type { SceneManager } from 'world-view/pixi';
+import { artReady } from '../scene/artStore';
 import { createGardenAudio, type GardenAudio } from '../audio/gardenAudio';
 import { createTonePlayer } from '../audio/tonePlayer';
 import { loadSegments } from '../journeys/journeys';
@@ -494,7 +495,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     // The scene is built for one backdrop. A switch of backdrop (Req 2.4) disposes it and builds the next one, because the
     // Scene Manager takes its layers once. A build that finishes after the backdrop has moved on is disposed.
     const buildScene = (backdrop: Backdrop): void => {
-      void import('world-view/pixi').then(async (pixi) => {
+      // The scene waits for the art for at most ART_TUNING.artWaitMs, so a slow file never holds the stage (art-and-theme Req 3.3).
+      void Promise.all([import('world-view/pixi'), artReady()]).then(async ([pixi]) => {
         if (!alive) return;
         const scene = pixi.createSceneManager({
           host: area,

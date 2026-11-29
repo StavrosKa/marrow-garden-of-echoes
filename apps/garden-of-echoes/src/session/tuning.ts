@@ -65,3 +65,15 @@ export function validateAppSessionTuning(t: AppSessionTuning, minFadeMs: number)
   }
   return issues;
 }
+
+/** The art pass's values (art-and-theme design 3). */
+export interface ArtTuning {
+  readonly greyWash: number; // 0.15 tune (art-and-motion.md: the grey version takes a faint night2 wash; this is its share)
+  readonly artWaitMs: number; // 4000 tune (art-and-theme Req 3.3: the longest a stage scene waits for the art before it is built)
+}
+
+/** The shipped art values. Frozen, so a value changes here and never at runtime. */
+export const ART_TUNING: Readonly<ArtTuning> = Object.freeze({
+  greyWash: 0.15, // tune
+  artWaitMs: 4000, // tune
+});

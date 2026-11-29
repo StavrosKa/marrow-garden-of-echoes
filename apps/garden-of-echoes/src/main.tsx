@@ -6,6 +6,7 @@ import { isWorldRoute } from './dev/world/route';
 import { App } from './ui/App';
 import { GardenStage } from './ui/GardenStage';
 import { startPlan } from './session/startEntry';
+import { startArtLoading } from './scene/artStore';
 const root = document.getElementById('root');
 if (!root) {
   throw new Error('Missing #root element');
@@ -32,6 +33,8 @@ if (isWorldRoute(window.location.search)) {
     );
   });
 } else if (plan.kind === 'stage') {
+  // The art starts loading before the first render, so a stage rarely shows placeholders (art-and-theme Req 3.3).
+  void startArtLoading(import.meta.env.BASE_URL);
   // The ?start shortcut: one stage, in simulated input over the whole frame. The camera is never requested (Req 20.2).
   rootElement.render(
     <StrictMode>
@@ -39,6 +42,8 @@ if (isWorldRoute(window.location.search)) {
     </StrictMode>,
   );
 } else {
+  // From Home, the art loads while the player reads and sets up the camera (art-and-theme Req 3.3).
+  void startArtLoading(import.meta.env.BASE_URL);
   rootElement.render(
     <StrictMode>
       <App />
