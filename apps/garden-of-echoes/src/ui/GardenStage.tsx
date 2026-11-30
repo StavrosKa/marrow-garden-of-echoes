@@ -719,6 +719,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   const targets = state !== null && env !== null ? drawnTargetsOf(state, env.reach.frame, state.view.interaction) : [];
   // The dwell rings sit at the markers' centres, so they follow the head view the markers follow (Req 17.15).
   const keyTargets = keyTargetsOf(targets);
+  // Stop has its own button that acts at once, so it is not also a held key (bloom-garden Req 2.7).
+  const shownKeys = keyTargets.filter((key) => key.id !== 'bloom:stop');
   const rings = state !== null ? dwellRingsOf(state.dwell, targets) : [];
   // A save's line takes the place of the instruction until the next action (bloom-garden Req 6.2, 6.3, 10.6).
   const required = state === null ? null : (bloomLineRef.current ?? requiredLineOf(state));
@@ -753,51 +755,73 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           </button>
         </div>
       ) : null}
-      {props.camera || keyTargets.length === 0 ? null : (
+      {/* One row of buttons under the line. In Bloom it is always there, with Stop in its place, so the play area never moves
+          when drawing starts (bloom-garden Req 2.7, 10.1). */}
+      {(props.camera || keyTargets.length === 0) && bloomRule === null ? null : (
         <div className="garden-keys" role="group" aria-label={textOf(bloomRule !== null ? 'bloom.keys' : 'hall.keys')}>
-          {keyTargets.map((key) => (
-            <button
-              key={key.id}
-              type="button"
-              className="garden-button"
-              data-key-target={key.id}
-              aria-disabled={!key.active}
-              onKeyDown={(event) => {
-                if (!isPressKey(event.key)) return;
-                event.preventDefault();
-                if (!event.repeat) {
-                  keyHeldRef.current = key.id;
-                  keyUsedRef.current = true;
-                }
-              }}
-              onKeyUp={(event) => {
-                if (!isPressKey(event.key)) return;
-                event.preventDefault();
-                if (keyHeldRef.current === key.id) keyHeldRef.current = null;
-              }}
-              onBlur={() => {
-                if (keyHeldRef.current === key.id) keyHeldRef.current = null;
-              }}
-            >
-              {textOf(key.nameKey)}
-            </button>
-          ))}
-        </div>
-      )}
-      {bloomRule !== null && bloomRule.mode === 'drawing' ? (
-        <div className="garden-keys" role="group" aria-label={textOf('bloom.keys')}>
-          {/* Stop/Finish acts at once, by click, Enter or Space, in every input mode (bloom-garden Req 2.7). */}
-          <button type="button" className="garden-button" data-bloom-key="stop" onClick={() => keyControlsRef.current.push('stop')}>
-            {textOf('bloom.keyStop')}
-          </button>
-          {/* A keyboard player draws a seeded line (bloom-garden Req 10.2, owner decision 1 of design section 12). */}
           {props.camera ? null : (
-            <button type="button" className="garden-button" data-bloom-key="line" onClick={() => (keyLineRef.current = true)}>
-              {textOf('bloom.keyLine')}
-            </button>
+            <>
+              {shownKeys.map((key) => (
+                <button
+                  key={key.id}
+                  type="button"
+                  className="garden-button"
+                  data-key-target={key.id}
+                  aria-disabled={!key.active}
+                  onKeyDown={(event) => {
+                    if (!isPressKey(event.key)) return;
+                    event.preventDefault();
+                    if (!event.repeat) {
+                      keyHeldRef.current = key.id;
+                      keyUsedRef.current = true;
+                    }
+                  }}
+                  onKeyUp={(event) => {
+                    if (!isPressKey(event.key)) return;
+                    event.preventDefault();
+                    if (keyHeldRef.current === key.id) keyHeldRef.current = null;
+                  }}
+                  onBlur={() => {
+                    if (keyHeldRef.current === key.id) keyHeldRef.current = null;
+                  }}
+                >
+                  {textOf(key.nameKey)}
+                </button>
+              ))}
+            </>
+          )}
+          {bloomRule === null ? null : (
+            <>
+              {/* Stop/Finish acts at once, by click, Enter or Space, in every input mode (bloom-garden Req 2.7). */}
+              <button
+                type="button"
+                className="garden-button"
+                data-bloom-key="stop"
+                aria-disabled={bloomRule.mode !== 'drawing'}
+                onClick={() => {
+                  if (bloomRule.mode === 'drawing') keyControlsRef.current.push('stop');
+                }}
+              >
+                {textOf('bloom.keyStop')}
+              </button>
+              {/* A keyboard player draws a seeded line (bloom-garden Req 10.2, owner decision 1 of design section 12). */}
+              {props.camera ? null : (
+                <button
+                  type="button"
+                  className="garden-button"
+                  data-bloom-key="line"
+                  aria-disabled={bloomRule.mode !== 'drawing'}
+                  onClick={() => {
+                    if (bloomRule.mode === 'drawing') keyLineRef.current = true;
+                  }}
+                >
+                  {textOf('bloom.keyLine')}
+                </button>
+              )}
+            </>
           )}
         </div>
-      ) : null}
+      )}
       <PlayArea aspect={ASPECT} areaRef={playRef} onPointerDown={() => audioRef.current?.start({ kind: 'pointerdown' })}>
         <svg
           ref={bloomSvgRef}
