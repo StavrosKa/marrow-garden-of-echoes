@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const challengesDir = path.join(repoRoot, 'packages', 'marrow', 'src', 'challenges');
-const SCANNED = ['attention.ts', 'placementBand.ts'].map((name) => path.join(challengesDir, name));
+const SCANNED = ['attention.ts', 'placementBand.ts', 'sequenceRecall.ts'].map((name) => path.join(challengesDir, name));
 const ALLOWED = new Set<number>([0, 1]);
 
 interface Literal {
@@ -37,10 +37,11 @@ function literalsOutside01(fileName: string, text: string): Literal[] {
 }
 
 describe('timing literals (challenges)', () => {
-  it('no_timing_literals: attention.ts and placementBand.ts use no number other than 0 and 1', () => {
+  it('no_timing_literals: attention.ts, placementBand.ts and sequenceRecall.ts use no number other than 0 and 1', () => {
     const scanned = SCANNED.filter((file) => fs.existsSync(file));
-    // The scan reaches attention.ts, so a wrong path cannot pass by finding nothing.
+    // The scan reaches attention.ts and sequenceRecall.ts, so a wrong path cannot pass by finding nothing.
     expect(scanned.map((file) => path.basename(file))).toContain('attention.ts');
+    expect(scanned.map((file) => path.basename(file))).toContain('sequenceRecall.ts');
     const found = scanned.flatMap((file) =>
       literalsOutside01(file, fs.readFileSync(file, 'utf8')).map((l) => `${path.basename(file)}:${l.line}: ${l.text}`),
     );

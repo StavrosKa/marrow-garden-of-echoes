@@ -4,7 +4,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { seedRng, type Rng } from '../challenges/rng';
 import type { Vec2 } from '../core';
-import { chooseFor, framesFor } from './player';
+import { chooseFor, chooseRecall, framesFor } from './player';
 import { SIM_PROFILES, type SimProfile } from './tuning';
 
 const named = (name: SimProfile['name']): SimProfile => {
@@ -124,5 +124,52 @@ describe('the seeded pose frames (player.ts)', () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe('the seeded recall choice (player.ts, requirement 13.2 of the level 2 spec)', () => {
+  const ITEMS = ['i0', 'i1', 'i2'];
+
+  /** The choices of `count` recall turns, from one generator. */
+  function recallFrom(profile: SimProfile, start: Rng, count: number) {
+    let rng = start;
+    const out: { itemId: string; wrong: boolean }[] = [];
+    for (let i = 0; i < count; i++) {
+      const choice = chooseRecall(profile, rng, ITEMS[i % ITEMS.length] as string, ITEMS);
+      rng = choice.rng;
+      out.push({ itemId: choice.itemId, wrong: choice.wrong });
+    }
+    return out;
+  }
+
+  it('13.2 rate 0 always selects the expected item and rate 1.0 never does', () => {
+    const baseline = recallFrom(named('baseline'), seedRng(7), 500);
+    expect(baseline.every((choice, i) => !choice.wrong && choice.itemId === ITEMS[i % ITEMS.length])).toBe(true);
+    const adversarial = recallFrom(named('adversarial'), seedRng(7), 500);
+    expect(adversarial.every((choice, i) => choice.wrong && choice.itemId !== ITEMS[i % ITEMS.length])).toBe(true);
+  });
+
+  it('13.2 a wrong choice names an item of the list, and the same seed gives the same choices', () => {
+    const profile = named('incorrect-answers');
+    const first = recallFrom(profile, seedRng(42), 300);
+    expect(first.every((choice) => ITEMS.includes(choice.itemId))).toBe(true);
+    expect(recallFrom(profile, seedRng(42), 300)).toEqual(first);
+  });
+
+  it('13.2 the share of wrong choices follows the rate of the profile', () => {
+    const profile = named('incorrect-answers');
+    const wrong = recallFrom(profile, seedRng(3), 4000).filter((choice) => choice.wrong).length;
+    expect(Math.abs(wrong / 4000 - profile.wrongAnswerRate)).toBeLessThan(0.05);
+  });
+
+  it('13.2 with no other item, the answer is the expected one even at rate 1.0', () => {
+    const choice = chooseRecall(named('adversarial'), seedRng(1), 'only', ['only']);
+    expect(choice).toMatchObject({ itemId: 'only', wrong: false });
+  });
+
+  it('13.2 each call makes the same number of draws whatever the answer', () => {
+    const baseline = chooseRecall(named('baseline'), seedRng(5), 'i0', ITEMS).rng;
+    const adversarial = chooseRecall(named('adversarial'), seedRng(5), 'i0', ITEMS).rng;
+    expect(adversarial).toEqual(baseline);
   });
 });

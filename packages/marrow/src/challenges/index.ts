@@ -3,6 +3,16 @@
 export { seedRng, nextUnit, shuffle, type Rng } from './rng';
 export { inRestingBand, planPlacement, type BandInput, type BandPlacement } from './placementBand';
 export { ATTENTION_TUNING, validateAttentionTuning, type AttentionTuning } from './tuning';
+export { RECALL_TUNING, recallWindowsFor, validateRecallTuning, type RecallTuning, type RecallWindows } from './recallTuning';
+export {
+  createRecall,
+  isInputOpen,
+  stepRecall,
+  type RecallEvent,
+  type RecallInput,
+  type RecallPhase,
+  type RecallState,
+} from './sequenceRecall';
 export {
   attentionWindowsFor,
   blockProblems,

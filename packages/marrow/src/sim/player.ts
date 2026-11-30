@@ -40,6 +40,25 @@ export function chooseFor(
 }
 
 /**
+ * The item a synthetic player selects in a recall round (level-2 requirements 13.2). Two draws, always: the first
+ * decides whether the answer is wrong (below the profile's rate, so rate 0 is never wrong and rate 1 always is), and the
+ * second picks which other item is chosen. With no other item, the answer is the expected one.
+ */
+export function chooseRecall(
+  profile: SimProfile,
+  rng: Rng,
+  expected: string,
+  items: readonly string[],
+): { readonly itemId: string; readonly wrong: boolean; readonly rng: Rng } {
+  const verdict = nextUnit(rng);
+  const pick = nextUnit(verdict.rng);
+  const others = items.filter((item) => item !== expected);
+  const other = others[Math.floor(pick.value * others.length)];
+  const wrong = verdict.value < profile.wrongAnswerRate && other !== undefined;
+  return { itemId: wrong ? other : expected, wrong, rng: pick.rng };
+}
+
+/**
  * The pose frames for the span, one per frame interval of the profile (requirement 19.1). The right wrist is at
  * `slotCamera` plus jitter when `dwell` is true and `slotCamera` is given, and at the resting place otherwise. The
  * left wrist rests unless the profile is one-hand. The right wrist is invalid during the profile's tracking gaps.
