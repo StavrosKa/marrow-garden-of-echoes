@@ -137,6 +137,15 @@ export function markerStyleOf(shape: DrawnTarget['shape']): CSSProperties {
     case 'echo':
     case 'replay':
       return { opacity: 0 };
+    // The Bloom controls are discs of the scene until task 5 gives them their marks; the marker holds the place.
+    case 'draw':
+    case 'stop':
+    case 'undo':
+    case 'reset':
+    case 'save':
+    case 'resetKeep':
+    case 'resetClear':
+      return { opacity: 0 };
   }
 }
 
@@ -263,7 +272,7 @@ function environment(calibrated: CalibratedReach | null): GardenEnv {
       lantern: loadLanternGlade(lanternJson),
       whisper: loadWhisperGlade(whisperGladeJson),
       hall: loadWhisperHall(whisperHallJson),
-      placeholders: { bloom: loadBloom(bloomJson) },
+      bloom: loadBloom(bloomJson),
     },
     reach: { grids: reach.grids, activeWrists: reach.activeWrists, mapping: reach.mapping, frame: { aspect: ASPECT, sceneScale: 1 } },
   };

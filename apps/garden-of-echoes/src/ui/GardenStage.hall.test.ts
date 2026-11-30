@@ -28,7 +28,7 @@ const FRAME = { aspect: ASPECT, sceneScale: 1 };
 const reach = wholeFrameReach(ASPECT);
 const hall = loadWhisperHall(hallJson);
 const env: GardenEnv = {
-  content: { lantern: loadLanternGlade(lanternJson), whisper: loadWhisperGlade(whisperGladeJson), hall, placeholders: { bloom: loadBloom(bloomJson) } },
+  content: { lantern: loadLanternGlade(lanternJson), whisper: loadWhisperGlade(whisperGladeJson), hall, bloom: loadBloom(bloomJson) },
   reach: { grids: reach.grids, activeWrists: SIMULATED_WRISTS, mapping: reach.mapping, frame: FRAME },
 };
 const segments = loadSegments(segmentsJson);

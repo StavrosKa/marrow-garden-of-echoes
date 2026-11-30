@@ -24,7 +24,7 @@ Rules: one commit per task, with a journal entry naming the tool (Claude Code, O
   - Verification: typecheck, lint, test.
   - _Requirements: 2.1 to 2.5, 5.1, 5.4 to 5.6, 7.1 to 7.4, 7.6_
 
-- [ ] 4. The stage in the driver
+- [x] 4. The stage in the driver
   - 4.1 `stages/bloom/content.json` and `content.ts` (section 7.4): area candidates and control slots, with a validation test. Remove `stages/shared/placeholderRule.ts` and `placeholderContent.ts` and their uses.
   - 4.2 `session/stageDriver.ts` (section 7.2, 7.3): the `bloom` stage kind, placement of area and controls, hit areas, selections with their wrist, the garden point of the drawing wrist, `keyControls`, `gardenSaved`, the view lock during a stroke, `instructionKeyOf`, `drawnTargetsOf`. `GardenEnv.garden`.
   - 4.3 `copy/garden.ts` (section 9), with the banned-word test.

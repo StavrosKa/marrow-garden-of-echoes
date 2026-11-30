@@ -4,7 +4,7 @@
 // in GARDEN_COPY. The validator never throws.
 import { blockProblems, type Mark, type Presentation } from 'marrow/challenges';
 import { hasCopyKey } from '../../copy/garden';
-import { readSlot, type SlotSpec } from '../shared/placeholderContent';
+import { readSlot, type SlotSpec } from '../shared/slots';
 import type { ContentIssue, ContentResult } from '../shared/stageTypes';
 
 const STAGE_ID = 'whisper-glade';

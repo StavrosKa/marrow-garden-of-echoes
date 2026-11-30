@@ -3,7 +3,15 @@
 // after the owner approves it. Strings only, no logic, except the two helpers that read the keys.
 
 export const GARDEN_COPY = {
-  home: { start: 'Start', noCamera: 'Try without camera', how: 'Hold still on a target to choose it.' },
+  home: {
+    start: 'Start',
+    noCamera: 'Try without camera',
+    how: 'Hold still on a target to choose it.',
+    // The saved garden on Home (bloom-garden design section 9).
+    visit: 'Visit my garden',
+    newJourney: 'Start a new journey',
+    preview: 'Your saved garden',
+  },
   camera: { why: 'The camera follows your hands and head. Video stays on this device and is never recorded or sent anywhere.' },
   label: { simulated: 'Simulated input' },
   calibrate: { edge: "Reach ends where the camera's view ends." },
@@ -35,7 +43,23 @@ export const GARDEN_COPY = {
     keyEchoSecond: 'Second echo',
     keyEchoThird: 'Third echo',
   },
-  bloom: { target: 'Hold your light on the bloom.' },
+  // Bloom (bloom-garden design section 9). The storage line is the steering text, word for word.
+  bloom: {
+    idle: 'Hold your light on the quill.',
+    drawing: 'Draw in the glowing ground.',
+    full: 'Your garden is full of flowers.',
+    confirm: 'Clear the whole garden?',
+    saved: 'Your garden is saved.',
+    unavailable: "Your garden couldn't be saved on this browser. It stays here until you leave.",
+    keyDraw: 'Draw',
+    keyStop: 'Stop',
+    keyUndo: 'Undo',
+    keyReset: 'Start over',
+    keySave: 'Save my garden',
+    keyKeep: 'Keep it',
+    keyClear: 'Clear it',
+    keyLine: 'Draw a line',
+  },
   title: { lantern: 'Lantern Garden', hall: 'Whisper Hall' },
   end: { card: 'The garden waits. Bloom is not built yet.' },
   pause: {

@@ -110,6 +110,9 @@ async function snapshot(page: Page): Promise<Snapshot> {
  * spirit is held only in a select presentation, and only the spirit that the line names: a blue drop or a gold leaf.
  */
 function aimOf(snap: Snapshot, cues: readonly string[]): Marker | null {
+  // Bloom: "Save my garden" ends the route (bloom-garden task 4; the drawing route comes with task 7).
+  const save = snap.markers.find((marker) => marker.shape === 'save');
+  if (save !== undefined) return save;
   // The Echo challenge: repeat the sequence that the playback showed, the first item that is not lit yet (hall-level).
   const echoes = snap.markers.filter((marker) => marker.shape === 'echo');
   if (echoes.length > 0) {
@@ -283,7 +286,10 @@ test.describe('The ?start shortcut (requirements 20.1 to 20.5)', () => {
     await page.goto('/?start=bloom');
     await expect(page.locator('main.garden-stage')).toHaveAttribute('data-stage', 'bloom', { timeout: SHORT_TIMEOUT_MS });
     await expect(page.getByText(GARDEN_COPY.label.simulated)).toBeVisible();
-    await expect(page.locator('[data-target]')).toHaveCount(1);
+    // Bloom starts idle: Draw and Save are its two controls (bloom-garden Req 1.7).
+    await expect(page.locator('[data-target]')).toHaveCount(2);
+    await expect(page.locator('[data-target="bloom:draw"]')).toHaveCount(1);
+    await expect(page.locator('[data-target="bloom:save"]')).toHaveCount(1);
     expect(await cameraRequests(page)).toBe(0);
   });
 

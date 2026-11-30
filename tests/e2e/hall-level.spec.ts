@@ -11,7 +11,8 @@ import { GARDEN_COPY } from '../../apps/garden-of-echoes/src/copy/garden';
 const SETTINGS_KEY = 'garden-of-echoes.settings';
 /** The data-target value of the door target of the hall (the id the app gives it), and of the one target of Bloom. */
 const DOOR_TARGET = 'hall-door';
-const BLOOM_TARGET = 'bloom:target';
+// The Draw control is the first control of Bloom once the garden threshold has arrived (bloom-garden design section 8.3).
+const BLOOM_TARGET = 'bloom:draw';
 /** The whole hall, from the door to the Bloom target, takes well under this in wall time at Reduced motion. */
 const HALL_TIMEOUT_MS = 240_000;
 const LOOP_BUDGET_MS = 200_000;

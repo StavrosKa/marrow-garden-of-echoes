@@ -13,6 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STEERING = path.join(HERE, '..', '..', '..', '..', '.kiro', 'steering', 'accessibility-and-copy.md');
 const REQUIREMENTS = path.join(HERE, '..', '..', '..', '..', '.kiro', 'specs', 'garden-level', 'requirements.md');
 const HALL_REQUIREMENTS = path.join(HERE, '..', '..', '..', '..', '.kiro', 'specs', 'hall-level', 'requirements.md');
+const BLOOM_DESIGN = path.join(HERE, '..', '..', '..', '..', '.kiro', 'specs', 'bloom-garden', 'design.md');
 const NEVER_USE = 'Never use:';
 // The word limit of an instruction (Req 21.7). It is a wording rule, not a tuning value.
 const MAX_INSTRUCTION_WORDS = 8;
@@ -21,13 +22,14 @@ const MAX_INSTRUCTION_WORDS = 8;
 const COPY_MAX_WORDS = 8;
 // The Requirement 14 table of garden-level (14.4) has 34 keys. Hall-level removes hall.target and adds the five rows of its
 // Requirement 12 table (five lines, and five more names of the keyboard buttons, Req 14.3), so the garden copy holds exactly
-// these 43 keys.
-const REQUIREMENT_14_ROWS = 43;
+// these 43 keys. Bloom-garden removes bloom.target and adds the 17 rows of its design section 9 table: 59 keys.
+const REQUIREMENT_14_ROWS = 59;
 const REMOVED_BY_HALL_LEVEL = ['hall.target'];
+const REMOVED_BY_BLOOM_GARDEN = ['bloom.target'];
 // Strings of gardenMarrowCopy: MarrowCopy has 50 string fields (design 2.11).
 const MARROW_COPY_STRINGS = 50;
 // The camera explanation may run longer (Req 14.2). camera.explanation in marrow/react is the same text.
-const LONG_OK = ['camera.why', 'camera.explanation'];
+const LONG_OK = ['camera.why', 'camera.explanation', 'bloom.unavailable'];
 // Positive claims of therapy, rehabilitation, diagnosis or clinical benefit (Req 14.5, steering wording). Docs may
 // say what the project is not; the player-facing copy may not claim any of these.
 const CLAIM_WORDS = /\b(?:therap(?:y|eutic|ist)|rehab(?:ilitation)?|diagnos(?:is|e|es|ed|tic|ing)|clinical|medical|treatment|cure[sd]?|heal(?:s|ing)?|recovery|benefit)\b/i;
@@ -108,6 +110,8 @@ function requirement14Rows(): Map<string, string> {
   const rows = tableRows(REQUIREMENTS, '### Requirement 14:', '### Requirement 15:');
   for (const key of REMOVED_BY_HALL_LEVEL) rows.delete(key);
   for (const [key, text] of tableRows(HALL_REQUIREMENTS, '### Requirement 12:', '### Requirement 13:')) rows.set(key, text);
+  for (const key of REMOVED_BY_BLOOM_GARDEN) rows.delete(key);
+  for (const [key, text] of tableRows(BLOOM_DESIGN, '## 9. Copy', '## 10. Tuning')) rows.set(key, text);
   return rows;
 }
 

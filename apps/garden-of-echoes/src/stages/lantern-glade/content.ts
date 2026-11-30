@@ -2,7 +2,7 @@
 // count, the note of each lantern, the authored slots and the copy keys of the two lantern lines. It holds no text:
 // each line is a key that GARDEN_COPY must contain. The validator never throws.
 import { hasCopyKey } from '../../copy/garden';
-import { readSlot, type SlotSpec } from '../shared/placeholderContent';
+import { readSlot, type SlotSpec } from '../shared/slots';
 import type { ContentIssue, ContentResult } from '../shared/stageTypes';
 
 const STAGE_ID = 'lantern-glade';

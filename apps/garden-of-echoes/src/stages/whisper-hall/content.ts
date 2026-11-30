@@ -5,7 +5,7 @@
 import { RECALL_TUNING } from 'marrow/challenges';
 import { PENTATONIC_NOTES, type NoteName } from '../../audio/pentatonic';
 import { hasCopyKey } from '../../copy/garden';
-import { readSlot, type SlotSpec } from '../shared/placeholderContent';
+import { readSlot, type SlotSpec } from '../shared/slots';
 import type { ContentIssue, ContentResult } from '../shared/stageTypes';
 
 const STAGE_ID = 'whisper-hall';

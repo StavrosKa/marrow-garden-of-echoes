@@ -26,7 +26,7 @@ const env: GardenEnv = {
     lantern: loadLanternGlade(lanternJson),
     whisper: loadWhisperGlade(whisperGladeJson),
     hall: loadWhisperHall(hallJson),
-    placeholders: { bloom: loadBloom(bloomJson) },
+    bloom: loadBloom(bloomJson),
   },
   reach: { grids: reach.grids, activeWrists: SIMULATED_WRISTS, mapping: reach.mapping, frame: FRAME },
 };

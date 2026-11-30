@@ -24,61 +24,6 @@ export interface ContractOptions<T> {
   readonly rule?: (content: T) => boolean;
 }
 
-interface TargetShape {
-  slots: Record<string, unknown>[];
-  copy: unknown;
-}
-
-const targetOf = (json: Record<string, unknown>): TargetShape => json.target as TargetShape;
-
-/** The mutations every one-target stage must reject (design 4.3, case 2). */
-export function placeholderMutations(otherStage: string): ContractMutation[] {
-  return [
-    {
-      name: 'a missing id',
-      path: 'id',
-      mutate: (json) => {
-        delete json.id;
-      },
-    },
-    {
-      name: 'a wrong version',
-      path: 'version',
-      mutate: (json) => {
-        json.version = 2;
-      },
-    },
-    {
-      name: 'the id of another stage',
-      path: 'id',
-      mutate: (json) => {
-        json.id = otherStage;
-      },
-    },
-    {
-      name: 'a non-finite coordinate',
-      path: 'target.slots[0].x',
-      mutate: (json) => {
-        targetOf(json).slots[0] = { ...targetOf(json).slots[0], x: Number.NaN };
-      },
-    },
-    {
-      name: 'too few slots',
-      path: 'target.slots',
-      mutate: (json) => {
-        targetOf(json).slots = [];
-      },
-    },
-    {
-      name: 'a copy key that is not in GARDEN_COPY',
-      path: 'target.copy',
-      mutate: (json) => {
-        targetOf(json).copy = 'nothing.here';
-      },
-    },
-  ];
-}
-
 /** Registers the contract cases of design 4.3 for one stage. */
 export function registerContract<T>(options: ContractOptions<T>): void {
   describe(`${options.stage} content contract (design 4.3)`, () => {

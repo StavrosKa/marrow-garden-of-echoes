@@ -23,14 +23,28 @@ import {
   type Tuning,
   type Vec2,
 } from 'marrow/core';
-import { ATTENTION_TUNING, seedRng, type AttentionEvent, type Rng } from 'marrow/challenges';
-import { targetScreen, TUNING as WORLD_TUNING, type LayerRef, type ProjectionFrame, type View, type WorldPoint } from 'world-view';
+import { ATTENTION_TUNING, nextUnit, seedRng, type AttentionEvent, type Rng } from 'marrow/challenges';
+import { screenToWorld, targetScreen, TUNING as WORLD_TUNING, type LayerRef, type ProjectionFrame, type View, type WorldPoint } from 'world-view';
 import { INTERACTION_LAYER } from '../scene/forestLayers';
 import { LANTERN_COUNT, type LanternGladeContent } from '../stages/lantern-glade/content';
 import { activeLanternIds, createLanternGlade, lineKey as lanternLineKey, stepLanternGlade, targetIdOf, type LanternState } from '../stages/lantern-glade/rules';
 import { placeRound, type PlaceRoundInput, type PlacedRound } from '../stages/shared/placeRound';
-import type { PlaceholderContent, SlotSpec } from '../stages/shared/placeholderContent';
-import { createPlaceholder, stepPlaceholder, type PlaceholderState } from '../stages/shared/placeholderRule';
+import type { SlotSpec } from '../stages/shared/slots';
+import type { BloomContent, BloomCopy } from '../stages/bloom/content';
+import { BLOOM_TUNING } from '../stages/bloom/tuning';
+import { EMPTY_GARDEN, insideGarden, type Garden, type GardenPoint } from '../stages/bloom/garden';
+import { chooseArea, controlsClearOf, gardenPointOf, type AreaRect } from '../stages/bloom/placement';
+import {
+  activeControls,
+  createBloom,
+  drawingPointOf,
+  stepBloom,
+  strokeOpen,
+  type BloomEvent,
+  type BloomSelection,
+  type BloomState,
+  type ControlId,
+} from '../stages/bloom/rules';
 import type { WhisperGladeContent } from '../stages/whisper-glade/content';
 import { PATH_TARGET_IDS, type PathOption } from '../stages/whisper-glade/pathChoice';
 import type { WhisperHallContent } from '../stages/whisper-hall/content';
@@ -59,17 +73,52 @@ import type { StageId } from './stageOrder';
 
 /** Motor steps are allowed in every round of this spec, so the motor axis can rise when a round has enough difficulties. */
 const MOTOR_STEP_ALLOWED = true;
+/** The stage seed of Bloom is a draw of the session generator scaled to an unsigned 32-bit integer. */
+const BLOOM_SEED_RANGE = 2 ** 32;
 /** The seed of a session when the caller gives none. Tests and the simulator pass their own (Req 19). */
 export const DEFAULT_SEED = 42;
 
-/** The stages that are placeholders: each has one target and its own content (design 4.1). Only Bloom is one now. */
-export type PlaceholderStageId = 'bloom';
 
 /** The shape that marks a whisper target: a blue drop or a gold leaf (Req 5.6), or one of the two path options (Req 8.1). */
 export type WhisperShape = 'drop' | 'leaf' | PathOption;
 
 /** The shape of a hall target: an echo object, or the replay target (hall-level Req 5.1, 5.6). */
 export type HallShape = 'echo' | 'replay';
+
+/** The shape of a Bloom control: the control it is now (bloom-garden design section 8.3). */
+export type BloomShape = ControlId;
+
+/** The four control places of Bloom. Draw and Stop share one, Undo and "Keep it" one, Save and "Clear it" one. */
+export type BloomRole = 'draw' | 'undo' | 'reset' | 'save';
+export const BLOOM_ROLES: readonly BloomRole[] = ['draw', 'undo', 'reset', 'save'];
+
+/** The place of each control (design section 6, "Active controls"). */
+export function roleOf(control: ControlId): BloomRole {
+  switch (control) {
+    case 'draw':
+    case 'stop':
+      return 'draw';
+    case 'undo':
+    case 'resetKeep':
+      return 'undo';
+    case 'reset':
+      return 'reset';
+    case 'save':
+    case 'resetClear':
+      return 'save';
+  }
+}
+
+/** The target id of a Bloom control. */
+export const bloomTargetId = (control: ControlId): string => `bloom:${control}`;
+const BLOOM_PREFIX = 'bloom:';
+const CONTROL_IDS: readonly ControlId[] = ['draw', 'stop', 'undo', 'reset', 'save', 'resetKeep', 'resetClear'];
+/** The control of a Bloom target id, or null for another id. */
+export function controlOf(targetId: string): ControlId | null {
+  if (!targetId.startsWith(BLOOM_PREFIX)) return null;
+  const control = targetId.slice(BLOOM_PREFIX.length) as ControlId;
+  return CONTROL_IDS.includes(control) ? control : null;
+}
 
 /** One target of Whisper Glade: its id, its point on the interaction layer (the same object placeRound returns) and its shape. */
 export interface WhisperTarget {
@@ -82,7 +131,7 @@ export interface GardenContent {
   readonly lantern: LanternGladeContent;
   readonly whisper: WhisperGladeContent;
   readonly hall: WhisperHallContent;
-  readonly placeholders: Readonly<Record<PlaceholderStageId, PlaceholderContent>>;
+  readonly bloom: BloomContent;
 }
 
 /** The comfort of the wrists that serve the input, and the frame it is measured in (Req 20.3). */
@@ -97,6 +146,8 @@ export interface PlacementReach {
 export interface GardenEnv {
   readonly content: GardenContent;
   readonly reach: PlacementReach;
+  /** The saved garden, loaded once at start (bloom-garden design section 7.2). Left out, Bloom starts empty. */
+  readonly garden?: Garden;
 }
 
 /** The stage in progress. Each kind keeps its rule and the number of its round, which makes its activation ids. */
@@ -110,11 +161,20 @@ export type ActiveStage =
       readonly targets: readonly WhisperTarget[];
       readonly round: number;
     }
-  | { readonly kind: 'placeholder'; readonly id: PlaceholderStageId; readonly rule: PlaceholderState; readonly copy: string; readonly round: number }
   /** The door target in front of the hall (hall-level Req 1). */
   | { readonly kind: 'hall-door'; readonly id: 'whisper-hall'; readonly rule: DoorState; readonly copy: string; readonly round: number }
   /** The Echo challenge. The roles hold the placed points of the three echo objects and of the replay target, by identity. */
-  | { readonly kind: 'hall'; readonly id: 'whisper-hall'; readonly rule: HallState; readonly roles: HallRoles; readonly round: number };
+  | { readonly kind: 'hall'; readonly id: 'whisper-hall'; readonly rule: HallState; readonly roles: HallRoles; readonly round: number }
+  /** Bloom (bloom-garden design section 7.2): the rule, the chosen drawing area, and the point of each control place. */
+  | {
+      readonly kind: 'bloom';
+      readonly id: 'bloom';
+      readonly rule: BloomState;
+      readonly area: AreaRect;
+      readonly controls: Readonly<Record<BloomRole, WorldPoint>>;
+      readonly copy: BloomCopy;
+      readonly round: number;
+    };
 
 /** The placed world points of the hall's targets: the three echo objects in the order of their stems, and the replay target. */
 export interface HallRoles {
@@ -149,6 +209,11 @@ export interface GardenState {
    * after it has left (hall-level Req 4.6, design 2.5). Plain data, so the state stays comparable.
    */
   readonly hallGate: readonly string[];
+  /**
+   * The Bloom control places that wait: a valid pointer was inside them when a control was selected, so the control now in
+   * that place (Stop after Draw) activates only after the hand has left (owner decision of 2026-11-30).
+   */
+  readonly bloomGate: readonly BloomRole[];
 }
 
 /**
@@ -183,6 +248,10 @@ export interface GardenFrame {
   readonly helpRequested?: boolean;
   /** The live head offset of this frame, already scaled by the motion level. Left out, the head is at rest. */
   readonly head?: Vec2;
+  /** Bloom controls pressed by key this frame, which act at once: Stop/Finish (bloom-garden Req 2.7). */
+  readonly keyControls?: readonly ControlId[];
+  /** The keyboard's "Draw a line" was pressed this frame (bloom-garden Req 10.2). */
+  readonly keyLine?: boolean;
 }
 
 export type GardenEffect =
@@ -197,7 +266,9 @@ export type GardenEffect =
   /** A note of the hall sounds and shows its cue: in the playback, or when the player enters it (Req 9.4). */
   | { readonly kind: 'echoCue'; readonly index: number; readonly source: 'playback' | 'entry' }
   | { readonly kind: 'candlesLit'; readonly count: number; readonly total: number }
-  | { readonly kind: 'roomWarmed'; readonly warmth: number };
+  | { readonly kind: 'roomWarmed'; readonly warmth: number }
+  /** One event of the Bloom rule (bloom-garden design section 6). */
+  | { readonly kind: 'bloom'; readonly event: BloomEvent };
 
 export interface GardenStep {
   readonly state: GardenState;
@@ -330,6 +401,7 @@ export function createGarden(segments: JourneySegments, seed: number = DEFAULT_S
     view: createView(),
     lanternGate: false,
     hallGate: [],
+    bloomGate: [],
   };
 }
 
@@ -466,22 +538,33 @@ function activate(env: GardenEnv, state: GardenState, id: StageId, frame: Garden
     };
   }
   if (id === 'whisper-hall') return activateHall(env, state, frame, effects);
-  // A placeholder stage has one target, placed through placeRound like a lantern round (Req 9.1, 9.2).
-  const content = env.content.placeholders[id];
-  // The content has one slot per placeholder stage (validatePlaceholder needs at least one); the first one is the target.
-  const slot = content.target.slots[0];
-  if (slot === undefined) throw new Error(`${id}: the placeholder content has no slot`);
-  const placed = placeOn(env, state, [placeholderPointOf(slot)], 1, placeholderLayerOf(slot));
-  if (placed.kind === 'none') {
+  return activateBloom(env, state, effects);
+}
+
+/**
+ * Starts Bloom (bloom-garden design section 7.4; Req 1.5, 1.6). The largest drawing area that one active wrist reaches whole
+ * is chosen first; then the four controls are placed through placeRound into the slots that keep clear of it. No area, or
+ * fewer than four places, gives the no-slot screen. The stage's seed is the next draw of the session's generator.
+ */
+function activateBloom(env: GardenEnv, state: GardenState, effects: GardenEffect[]): GardenState {
+  const round = state.rounds + 1;
+  const content = env.content.bloom;
+  const layer: LayerRef = { ...content.layer, factor: WORLD_TUNING.interactionFactor };
+  const travel = travelDistanceOf(state.session);
+  const reach = { ...env.reach, travel, core: TUNING };
+  const area = chooseArea(content.areas, layer, reach);
+  const slots = area === null ? [] : controlsClearOf(area, content.controls.map((c) => ({ x: c.x, y: c.y, ...layer })), reach);
+  const placed = area === null ? null : placeOn(env, state, slots, BLOOM_ROLES.length, layer);
+  if (area === null || placed === null || placed.kind !== 'simultaneous' || placed.points.length < BLOOM_ROLES.length) {
     effects.push({ kind: 'noSlot' });
     return { ...state, stage: null, placed: null, rounds: round };
   }
-  return {
-    ...state,
-    stage: { kind: 'placeholder', id, rule: createPlaceholder(content), copy: content.target.copy, round },
-    placed,
-    rounds: round,
-  };
+  // The roles follow the authored order of the chosen slots: Draw first, then Undo, Reset and Save.
+  const chosen = [...placed.points].sort((a, b) => slots.indexOf(a) - slots.indexOf(b));
+  const controls = Object.fromEntries(BLOOM_ROLES.map((role, i) => [role, chosen[i] as WorldPoint])) as Record<BloomRole, WorldPoint>;
+  const draw = nextUnit(state.rng);
+  const rule = createBloom(env.garden ?? EMPTY_GARDEN, Math.floor(draw.value * BLOOM_SEED_RANGE));
+  return { ...state, stage: { kind: 'bloom', id: 'bloom', rule, area, controls, copy: content.copy, round }, placed, rounds: round, rng: draw.rng, bloomGate: [] };
 }
 
 /**
@@ -674,7 +757,11 @@ function activeIdsOf(state: GardenState): string[] {
     if (recall === null || recall.phase !== 'yourTurn') return [];
     return [...stage.rule.items, REPLAY_TARGET_ID].filter((id) => !state.hallGate.includes(id));
   }
-  // A placeholder stage and the door target each have one target, selected once.
+  if (stage.kind === 'bloom') {
+    // The controls of the mode, but not one whose place still holds the hand that selected the last control.
+    return activeControls(stage.rule).filter((control) => !state.bloomGate.includes(roleOf(control))).map(bloomTargetId);
+  }
+  // The door target has one target, selected once.
   return stage.rule.done ? [] : [stage.rule.targetId];
 }
 
@@ -691,9 +778,16 @@ function placedTargetOf(state: GardenState, id: string): { point: WorldPoint; in
     const point = placed.points[index];
     return point === undefined ? null : { point, index };
   }
-  if (stage.kind === 'placeholder' || stage.kind === 'hall-door') {
+  if (stage.kind === 'hall-door') {
     const point = placed.points[0];
     return id === stage.rule.targetId && point !== undefined ? { point, index: 0 } : null;
+  }
+  if (stage.kind === 'bloom') {
+    const control = controlOf(id);
+    if (control === null) return null;
+    const point = stage.controls[roleOf(control)];
+    const index = placed.points.indexOf(point);
+    return index < 0 ? null : { point, index };
   }
   if (stage.kind === 'hall') {
     const echo = stage.rule.items.indexOf(id);
@@ -753,7 +847,7 @@ function complete(
   return { ...state, session: step.state };
 }
 
-/** The temporary bridge of bloom-garden task 3: the placeholder target of Bloom sends gardenSaved. Removed in task 4. */
+/** The second temporary bridge (bloom-garden task 4, approved 2026-11-30): Save sends gardenSaved with no write, until task 5. */
 function saveBridge(state: GardenState, input: { dtMs: number; motion: MotionLevel; suspension: Suspension }, effects: GardenEffect[]): GardenState {
   const step = stepSession(state.session, { kind: 'gardenSaved' }, input);
   for (const effect of step.effects) effects.push({ kind: 'session', effect });
@@ -807,6 +901,11 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
   if (next.hallGate.length > 0) {
     const inside = hallInsideIds(next, frame.pointers, env.reach.frame, interaction);
     next = { ...next, hallGate: next.hallGate.filter((id) => inside.includes(id)) };
+  }
+  // The Bloom places latch the same way: a place waits while the hand that selected its last control is still inside it.
+  if (next.bloomGate.length > 0 && next.stage !== null && next.stage.kind === 'bloom') {
+    const inside = bloomInsideRoles(next, next.stage, frame.pointers, env.reach.frame, interaction);
+    next = { ...next, bloomGate: next.bloomGate.filter((role) => inside.includes(role)) };
   }
   const dwell = stepDwell(next.dwell, { dt: frame.presenceDt, pointers: frame.pointers, hitAreas: activeHitAreas(next, env.reach.frame, interaction) });
   const activeIds = activeIdsOf(next);
@@ -872,11 +971,80 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
     if (step.completed) next = complete(next, stage.id, sessionInput, effects);
     return { state: next, effects };
   }
-  const step = stepPlaceholder(stage.rule, selections);
-  next = { ...next, stage: { ...stage, rule: step.state } };
-  // Temporary bridge (bloom-garden task 3, approved 2026-11-30): Bloom has no stageCompleted any more, so the placeholder
-  // target stands for a saved garden until task 4 replaces it with the Bloom rule.
-  if (step.completed && !stage.rule.done) next = saveBridge(next, sessionInput, effects);
+  return bloomFrame(env, next, stage, dwell.events, frame, { live, interaction, dwellActive }, sessionInput, effects);
+}
+
+/** The places of the Bloom controls that hold a valid pointer, at the head view of the frame. */
+function bloomInsideRoles(state: GardenState, stage: BloomStage, pointers: readonly PointerInput[], frame: ProjectionFrame, head: Vec2): BloomRole[] {
+  const placed = state.placed;
+  if (placed === null) return [];
+  const view = viewOf(state.session, head);
+  return BLOOM_ROLES.filter((role) => {
+    const screen = targetScreen(stage.controls[role], placed.snapshot.radius, view, frame, WORLD_TUNING);
+    if (screen === null) return false;
+    return pointers.some(
+      (pointer) => pointer.valid && Math.hypot(pointer.pos.x - screen.position.x, pointer.pos.y - screen.position.y) <= screen.radius,
+    );
+  });
+}
+
+type BloomStage = Extract<ActiveStage, { kind: 'bloom' }>;
+
+/** Each valid wrist's point in garden coordinates, through the one screenToWorld on the Bloom layer (design section 7.3). */
+function gardenPointsOf(stage: BloomStage, session: SessionState, pointers: readonly PointerInput[], frame: ProjectionFrame, head: Vec2) {
+  const view = viewOf(session, head);
+  const out: { left?: GardenPoint | null; right?: GardenPoint | null } = {};
+  for (const pointer of pointers) {
+    if (!pointer.valid) {
+      out[pointer.wrist] = null;
+      continue;
+    }
+    const world = screenToWorld(pointer.pos, view, stage.area.layer, frame);
+    const point = world === null ? null : gardenPointOf(stage.area, world);
+    out[pointer.wrist] = point !== null && insideGarden(point) ? point : null;
+  }
+  return out;
+}
+
+/**
+ * One frame of Bloom (bloom-garden design section 7.2). The dwell's selections keep their wrist; keys act at once. The
+ * selected places wait for the hand to leave. Only the drawing wrist's point reaches the rule. The view lock also holds
+ * while a stroke is open. "Save my garden" uses the second temporary bridge of task 4: it sends gardenSaved with no write,
+ * until task 5 adds the save flow of design section 8.4.
+ */
+function bloomFrame(
+  env: GardenEnv,
+  state: GardenState,
+  stage: BloomStage,
+  dwellEvents: readonly { readonly targetId: string; readonly wrist: PointerInput['wrist'] }[],
+  frame: GardenFrame,
+  head: { readonly live: Vec2; readonly interaction: Vec2; readonly dwellActive: boolean },
+  sessionInput: { dtMs: number; motion: MotionLevel; suspension: Suspension },
+  effects: GardenEffect[],
+): GardenStep {
+  const suspended = frame.suspension.paused || frame.suspension.holdActive;
+  const selected: BloomSelection[] = [];
+  if (!suspended) {
+    for (const event of dwellEvents) {
+      const control = controlOf(event.targetId);
+      if (control !== null) selected.push({ control, wrist: event.wrist });
+    }
+    for (const control of frame.keyControls ?? []) selected.push({ control, wrist: null });
+  }
+  const points = gardenPointsOf(stage, state.session, frame.pointers, env.reach.frame, head.interaction);
+  const step = stepBloom(stage.rule, {
+    selected,
+    drawing: drawingPointOf(stage.rule, points),
+    keyLine: frame.keyLine === true,
+    suspended,
+    dtMs: frame.sessionDt,
+  });
+  let next: GardenState = { ...state, stage: { ...stage, rule: step.state } };
+  for (const event of step.events) effects.push({ kind: 'bloom', event });
+  if (selected.length > 0) next = { ...next, bloomGate: bloomInsideRoles(next, stage, frame.pointers, env.reach.frame, head.interaction) };
+  // The view lock holds from the frame a stroke opens (Req 3.5): the view is stepped again with the stroke counted.
+  next = { ...next, view: stepView(state.view, head.live, head.interaction, head.dwellActive || strokeOpen(step.state), frame.presenceDt) };
+  if (step.events.some((event) => event.kind === 'saveRequested')) next = saveBridge(next, sessionInput, effects);
   return { state: next, effects };
 }
 
@@ -884,7 +1052,13 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
 export function instructionKeyOf(state: GardenState): string | null {
   const stage = state.stage;
   if (stage === null) return null;
-  if (stage.kind === 'placeholder' || stage.kind === 'hall-door') return stage.copy;
+  if (stage.kind === 'hall-door') return stage.copy;
+  if (stage.kind === 'bloom') {
+    const full = stage.rule.garden.strokes.length >= BLOOM_TUNING.maxStrokes;
+    if (stage.rule.mode === 'confirmReset') return stage.copy.confirm;
+    if (stage.rule.mode === 'drawing') return stage.copy.drawing;
+    return full ? stage.copy.full : stage.copy.idle;
+  }
   if (stage.kind === 'hall') return hallLineKey(stage.rule);
   if (stage.kind === 'whisper') return whisperLineKey(stage.rule);
   return lanternLineKey(stage.rule);
@@ -894,7 +1068,7 @@ export function instructionKeyOf(state: GardenState): string | null {
 export interface DrawnTarget {
   readonly id: string;
   /** The target's shape: a lantern, a whisper shape (a blue drop, a gold leaf, or a path option), or a hall shape. */
-  readonly shape: 'lantern' | WhisperShape | HallShape;
+  readonly shape: 'lantern' | WhisperShape | HallShape | BloomShape;
   readonly index: number;
   readonly lit: boolean;
   readonly active: boolean;
@@ -956,8 +1130,29 @@ export function drawnTargetsOf(state: GardenState, frame: ProjectionFrame, head:
       ];
     });
   }
-  if (stage.kind === 'placeholder' || stage.kind === 'hall-door') {
-    // The one target of a placeholder stage, and the door target, is a transparent marker, like a lantern (Req 9.1, 9.2).
+  if (stage.kind === 'bloom') {
+    // The controls that can be selected now, each in its place (bloom-garden design section 8.3).
+    const active = activeIdsOf(state);
+    return activeControls(stage.rule).flatMap((control): DrawnTarget[] => {
+      const id = bloomTargetId(control);
+      const found = placedTargetOf(state, id);
+      if (found === null) return [];
+      const screen = targetScreen(found.point, radius, view, frame, WORLD_TUNING);
+      return [
+        {
+          id,
+          shape: control,
+          index: BLOOM_ROLES.indexOf(roleOf(control)),
+          lit: false,
+          active: active.includes(id),
+          centre: screen?.position ?? null,
+          radius: screen?.radius ?? 0,
+        },
+      ];
+    });
+  }
+  if (stage.kind === 'hall-door') {
+    // The door target is a transparent marker, like a lantern (hall-level Req 1.1).
     const point = state.placed.points[0];
     if (point === undefined) return [];
     const screen = targetScreen(point, radius, view, frame, WORLD_TUNING);

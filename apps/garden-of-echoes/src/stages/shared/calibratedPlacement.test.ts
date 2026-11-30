@@ -106,7 +106,7 @@ describe('the calibrated reach places the targets (requirements 10.1, 10.2, 10.6
       content: {
         lantern: loadLanternGlade(lanternJson),
         whisper: loadWhisperGlade(whisperGladeJson),
-        hall: loadWhisperHall(whisperHallJson), placeholders: { bloom: loadBloom(bloomJson) },
+        hall: loadWhisperHall(whisperHallJson), bloom: loadBloom(bloomJson),
       },
       reach: { grids: { right: createGrid(TUNING) }, activeWrists: ['right'], mapping: MAPPING, frame: FRAME },
     };

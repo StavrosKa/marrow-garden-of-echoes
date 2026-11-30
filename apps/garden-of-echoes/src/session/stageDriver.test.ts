@@ -53,7 +53,7 @@ const env: GardenEnv = {
     lantern: loadLanternGlade(lanternJson),
     whisper: loadWhisperGlade(whisperGladeJson),
     hall: loadWhisperHall(whisperHallJson),
-    placeholders: { bloom: loadBloom(bloomJson) },
+    bloom: loadBloom(bloomJson),
   },
   reach: { grids: reach.grids, activeWrists: SIMULATED_WRISTS, mapping: reach.mapping, frame: { aspect: ASPECT, sceneScale: 1 } },
 };
@@ -237,57 +237,9 @@ describe('the garden session on Lantern Glade', () => {
     expect(next.session).toEqual(state.session);
   });
 
-  it('14.2: a placeholder stage shows its own copy key', () => {
+  it('bloom-garden 1.8: Bloom shows its idle line when it starts', () => {
     const state = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage: 'bloom' } })).state;
-    expect(instructionKeyOf(state)).toBe('bloom.target');
-  });
-});
-
-describe('the placeholder stages (requirements 9.2)', () => {
-  /** Bloom, the one placeholder stage left, started by the ?start shortcut. */
-  const placeholderInPlay = (stage: 'bloom'): GardenState =>
-    stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage } })).state;
-
-  it.each(['bloom'] as const)(
-    '%s: its one target is placed through placeRound, has one hit area and one drawn marker',
-    (stage) => {
-      const state = placeholderInPlay(stage);
-      expect(state.placed?.points).toHaveLength(1);
-      expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId)).toEqual([`${stage}:target`]);
-      expect(drawnTargetsOf(state, env.reach.frame).map((target) => target.id)).toEqual([`${stage}:target`]);
-    },
-  );
-
-  it.each(['bloom'] as const)(
-    '%s: a dwell on the target saves the garden (the bridge of bloom-garden task 3), and not before the dwell',
-    (stage) => {
-      let state = placeholderInPlay(stage);
-      const savedFrames: number[] = [];
-      let frames = 0;
-      while (state.session.done.length === 0 && frames < 200) {
-        const step = stepGarden(env, state, frame({ pointers: pointerOnActive(state) }));
-        frames++;
-        if (step.state.session.phase === 'SAVED' && state.session.phase !== 'SAVED') savedFrames.push(frames);
-        expect(rewardsIn(step.effects)).toBe(0);
-        state = step.state;
-      }
-      expect(state.session.done).toEqual([stage]);
-      expect(state.session.stage).toBe('bloom');
-      expect(savedFrames).toEqual([frames]);
-      // The dwell takes time: the stage is not done after the first frame of the pointer.
-      expect(frames).toBeGreaterThan(1);
-    },
-  );
-
-  it('9.2: the Bloom dwell leads to the end card (SAVED), and a pointer off the target does not complete it', () => {
-    let state = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage: 'bloom' } })).state;
-    const away = { wrist: 'right', valid: true, pos: { x: 0, y: 0 } } as const;
-    for (let i = 0; i < 200; i++) state = stepGarden(env, state, frame({ pointers: [away] })).state;
-    expect(state.session.done).toEqual([]);
-    for (let i = 0; i < 200 && state.session.phase !== 'SAVED'; i++) {
-      state = stepGarden(env, state, frame({ pointers: pointerOnActive(state) })).state;
-    }
-    expect(state.session.phase).toBe('SAVED');
+    expect(instructionKeyOf(state)).toBe('bloom.idle');
   });
 });
 
@@ -621,10 +573,10 @@ describe('every authored slot is on screen at its activation travel (requirement
     expectRoundOnScreen('hall echoes', echoes.slice(0, 4).map(placeholderPointOf), placeholderLayerOf(first), segments.doorHall.to);
   });
 
-  it('18 Bloom: its one slot places at the garden door arrival, on its own layer', () => {
-    const slot = env.content.placeholders.bloom.target.slots[0];
-    if (slot === undefined) throw new Error('bloom has no slot');
-    expectRoundOnScreen('bloom round', [placeholderPointOf(slot)], placeholderLayerOf(slot), segments.doorGarden.to);
+  it('18 Bloom: its control slots place at the garden door arrival, on the Bloom layer', () => {
+    const bloom = env.content.bloom;
+    const layer = { ...bloom.layer, factor: WORLD_TUNING.interactionFactor };
+    expectRoundOnScreen('bloom controls', bloom.controls.map((c) => ({ x: c.x, y: c.y, ...layer })), layer, segments.doorGarden.to);
   });
 });
 

@@ -233,10 +233,19 @@ At app start, `loadGarden(browserGardenStore())` runs once. With a garden, Home 
 | `bloom.confirm` | Clear the whole garden? |
 | `bloom.saved` | Your garden is saved. |
 | `bloom.unavailable` | Your garden couldn't be saved on this browser. It stays here until you leave. |
-| `bloom.keyDraw`, `keyStop`, `keyUndo`, `keyReset`, `keySave`, `keyKeep`, `keyClear`, `keyLine` | Draw, Stop, Undo, Start over, Save my garden, Keep it, Clear it, Draw a line |
-| `home.visit`, `home.newJourney`, `home.preview` | Visit my garden, Start a new journey, Your saved garden |
+| `bloom.keyDraw` | Draw |
+| `bloom.keyStop` | Stop |
+| `bloom.keyUndo` | Undo |
+| `bloom.keyReset` | Start over |
+| `bloom.keySave` | Save my garden |
+| `bloom.keyKeep` | Keep it |
+| `bloom.keyClear` | Clear it |
+| `bloom.keyLine` | Draw a line |
+| `home.visit` | Visit my garden |
+| `home.newJourney` | Start a new journey |
+| `home.preview` | Your saved garden |
 
-`bloom.target` and `end.card` are removed. The storage line is taken word for word from the steering file; it is longer than eight words because the steering file fixes it.
+`bloom.target` is removed in task 4 and `end.card` with the end card in task 5. The storage line is taken word for word from the steering file; it is longer than eight words because the steering file fixes it. The copy test reads this table (one key per row, as the tables of garden-level and hall-level).
 
 ## 10. Tuning (`stages/bloom/tuning.ts`, `BLOOM_TUNING`) — new values, for the owner's approval
 

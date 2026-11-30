@@ -107,7 +107,7 @@ describe('the whisper stage needs two distinct points, else the no-usable-slot s
       content: {
         lantern: loadLanternGlade(lanternJson),
         whisper,
-        hall: loadWhisperHall(whisperHallJson), placeholders: { bloom: loadBloom(bloomJson) },
+        hall: loadWhisperHall(whisperHallJson), bloom: loadBloom(bloomJson),
       },
       reach: { grids: fixture.grids, activeWrists: ['right'], mapping: fixture.mapping, frame: PLAY_FRAME },
     };

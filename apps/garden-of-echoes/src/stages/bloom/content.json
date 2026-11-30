@@ -1,8 +1,19 @@
 {
   "version": 1,
   "id": "bloom",
-  "target": {
-    "slots": [{ "x": 0.89, "y": 0.5, "depth": 30, "anchor": 18 }],
-    "copy": "bloom.target"
-  }
+  "layer": { "depth": 30, "anchor": 18 },
+  "areas": [
+    { "x": 0.46, "y": 0.16, "w": 0.86, "h": 0.52 },
+    { "x": 0.6, "y": 0.22, "w": 0.58, "h": 0.4 },
+    { "x": 0.7, "y": 0.28, "w": 0.38, "h": 0.28 }
+  ],
+  "controls": [
+    { "x": 0.24, "y": 0.25 },
+    { "x": 1.54, "y": 0.25 },
+    { "x": 0.24, "y": 0.62 },
+    { "x": 1.54, "y": 0.62 },
+    { "x": 0.7, "y": 0.84 },
+    { "x": 1.08, "y": 0.84 }
+  ],
+  "copy": { "idle": "bloom.idle", "drawing": "bloom.drawing", "full": "bloom.full", "confirm": "bloom.confirm" }
 }

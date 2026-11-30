@@ -44,6 +44,7 @@ import { INTERACTION_LAYER } from '../../scene/forestLayers';
 import { targetsActive, type SessionEvent } from '../../session/machine';
 import {
   activeHitAreas,
+  bloomTargetId,
   createGarden,
   drawnTargetsOf,
   placeholderLayerOf,
@@ -63,7 +64,7 @@ import { LANTERN_COUNT, loadLanternGlade } from '../../stages/lantern-glade/cont
 import lanternJson from '../../stages/lantern-glade/content.json';
 import { targetIdOf } from '../../stages/lantern-glade/rules';
 import type { PlacedRound } from '../../stages/shared/placeRound';
-import type { SlotSpec } from '../../stages/shared/placeholderContent';
+import type { SlotSpec } from '../../stages/shared/slots';
 import { loadWhisperGlade } from '../../stages/whisper-glade/content';
 import whisperGladeJson from '../../stages/whisper-glade/content.json';
 import { loadWhisperHall } from '../../stages/whisper-hall/content';
@@ -168,7 +169,7 @@ function environment(): GardenEnv {
       lantern: loadLanternGlade(lanternJson),
       whisper: loadWhisperGlade(whisperGladeJson),
       hall: loadWhisperHall(whisperHallJson),
-      placeholders: { bloom: loadBloom(bloomJson) },
+      bloom: loadBloom(bloomJson),
     },
     reach: {
       grids: reach.grids,
@@ -207,8 +208,8 @@ function interactionPoint(slot: { readonly x: number; readonly y: number }): Wor
 function layerOf(env: GardenEnv, stage: NonNullable<GardenState['stage']>): LayerRef {
   if (stage.kind === 'hall-door') return placeholderLayerOf(env.content.hall.door.slot);
   if (stage.kind === 'hall') return placeholderLayerOf(hallFirstSlot(env));
-  if (stage.kind !== 'placeholder') return INTERACTION_LAYER_REF;
-  return placeholderLayerOf(placeholderSlotOf(env, stage.id));
+  if (stage.kind === 'bloom') return stage.area.layer;
+  return INTERACTION_LAYER_REF;
 }
 
 /** The first echo slot of the hall, which gives the layer of every echo slot. */
@@ -218,12 +219,6 @@ function hallFirstSlot(env: GardenEnv): SlotSpec {
   return slot;
 }
 
-/** The first slot of a placeholder stage, the one its target is placed at (see stageDriver). */
-function placeholderSlotOf(env: GardenEnv, id: 'bloom'): SlotSpec {
-  const slot = env.content.placeholders[id].target.slots[0];
-  if (slot === undefined) throw new Error(`${id}: no slot`);
-  return slot;
-}
 
 /** The candidate slots of a placement, its number of targets and its layer, or null when the round has no placement. */
 function candidatesOf(
@@ -233,7 +228,9 @@ function candidatesOf(
   if (stage === null) return null;
   const layer = layerOf(env, stage);
   if (stage.kind === 'lantern') return { points: env.content.lantern.slots.map(interactionPoint), n: LANTERN_COUNT, layer };
-  if (stage.kind === 'placeholder') return { points: [placeholderPointOf(placeholderSlotOf(env, stage.id))], n: 1, layer };
+  // Bloom places its controls in the slots that keep clear of the chosen area, so its candidates are not the authored list;
+  // its placement checks come with the Bloom profile of task 7.
+  if (stage.kind === 'bloom') return null;
   if (stage.kind === 'hall-door') return { points: [placeholderPointOf(env.content.hall.door.slot)], n: 1, layer };
   if (stage.kind === 'hall') {
     return { points: env.content.hall.echoes.slots.map(placeholderPointOf), n: env.content.hall.echoes.objects.length + 1, layer };
@@ -431,6 +428,8 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
         liftFrames = 1;
       }
     }
+    // Bloom: the hand goes to "Save my garden" (bloom-garden task 4; the drawing profile comes with task 7).
+    if (stage !== null && stage.kind === 'bloom') area = areas.find((candidate) => candidate.targetId === bloomTargetId('save')) ?? area;
     const lifted = liftFrames > 0;
     if (lifted) liftFrames--;
     const aimScreen = probePoint ?? (area === undefined ? null : area.centre);
