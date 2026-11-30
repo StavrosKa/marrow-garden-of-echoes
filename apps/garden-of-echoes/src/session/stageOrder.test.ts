@@ -2,7 +2,7 @@
 // parseStartParam reads a URL value that the player controls, so it must accept only the four ids.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { parseStartParam, ROUTE, STAGE_IDS, TITLE_OF, type RouteStep } from './stageOrder';
+import { DOOR_TITLE, parseStartParam, ROUTE, STAGE_IDS, TITLE_OF, type RouteStep } from './stageOrder';
 
 const RUNS = 300;
 
@@ -45,7 +45,13 @@ describe('stage order (stageOrder.test.ts)', () => {
     ]);
   });
 
-  it('only lantern-glade and whisper-hall have a title', () => {
-    expect(TITLE_OF).toEqual({ 'lantern-glade': 'lantern', 'whisper-hall': 'hall' });
+  it('only lantern-glade has a stage title, and the hall title comes from the door', () => {
+    expect(TITLE_OF).toEqual({ 'lantern-glade': 'lantern' });
+    expect(DOOR_TITLE).toBe('hall');
+  });
+
+  it('only the doorHall travel is gated', () => {
+    const gated = ROUTE.flatMap((step) => (step.kind === 'travel' && step.gated === true ? [step.journey] : []));
+    expect(gated).toEqual(['doorHall']);
   });
 });

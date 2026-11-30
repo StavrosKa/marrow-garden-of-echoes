@@ -189,21 +189,26 @@ describe('the Whisper Glade backdrop (requirements 2.4, 2.5, 2.6)', () => {
 });
 
 describe('the route after Whisper Glade (requirement 8.4)', () => {
-  it('8.4: the route goes through journey B and the hall door to the placeholder Whisper Hall', () => {
+  it('8.4: the route goes through journey B and stops at the hall door, which the player opens, and then to Whisper Hall (hall-level Req 1)', () => {
     const input = { dtMs: TUNING.maxClockStepMs, motion: 'full' as const, suspension: { paused: false, holdActive: false } };
     let state = createSession(segments);
     state = stepSession(state, { kind: 'startAt', stage: 'whisper-glade' }, input).state;
     state = stepSession(state, { kind: 'stageCompleted', stage: 'whisper-glade' }, input).state;
     const travels: string[] = [];
     const activated: string[] = [];
+    let stopped = 0;
     for (let i = 0; i < 100000 && !activated.includes('whisper-hall'); i++) {
-      const step = stepSession(state, null, input);
+      // The door stays shut until the player opens it: the loop waits there for a few frames, then opens it.
+      const door = state.phase === 'AT_DOOR' ? { kind: 'doorOpened' as const } : null;
+      if (state.phase === 'AT_DOOR') stopped += 1;
+      const step = stepSession(state, stopped > 0 && stopped < 5 ? null : door, input);
       state = step.state;
       for (const effect of step.effects) {
         if (effect.kind === 'travelStarted') travels.push(effect.journey);
         if (effect.kind === 'stageActivated') activated.push(effect.stage);
       }
     }
+    expect(stopped).toBeGreaterThanOrEqual(5);
     expect(travels).toEqual(['journeyB', 'doorHall']);
     expect(activated).toEqual(['whisper-hall']);
     expect(state.phase).toBe('PLAYING');

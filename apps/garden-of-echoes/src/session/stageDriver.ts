@@ -41,7 +41,7 @@ import {
   stepWhisperGlade,
   type WhisperState,
 } from '../stages/whisper-glade/rules';
-import { createSession, stepSession, targetsActive, type JourneySegments, type SessionEffect, type SessionEvent, type SessionState, type Suspension } from './machine';
+import { createSession, stepSession, targetsActive, travelDistanceOf, type JourneySegments, type SessionEffect, type SessionEvent, type SessionState, type Suspension } from './machine';
 import type { StageId } from './stageOrder';
 
 /** Motor steps are allowed in every round of this spec, so the motor axis can rise when a round has enough difficulties. */
@@ -266,8 +266,8 @@ export function createGarden(segments: JourneySegments, seed: number = DEFAULT_S
 }
 
 /** The view of a frame: the session's travel distance and the head offset the caller gives (at rest by default). */
-function viewOf(session: SessionState, head: Vec2 = CENTRE_HEAD): View {
-  return { travel: session.travel?.distance ?? 0, head };
+export function viewOf(session: SessionState, head: Vec2 = CENTRE_HEAD): View {
+  return { travel: travelDistanceOf(session), head };
 }
 
 /** The layer of the interaction targets of the forest table: the lanterns and the whisper targets (Req 2.4). */
@@ -586,6 +586,14 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
   const first = stepSession(state.session, frame.event, sessionInput);
   let next: GardenState = { ...state, session: first.state };
   for (const effect of first.effects) effects.push({ kind: 'session', effect });
+
+  // The door stop has no target yet (hall-level task 2): the door opens as soon as the session is not suspended. Task 3
+  // replaces this with the door target of the hall.
+  if (next.session.phase === 'AT_DOOR' && !suspended) {
+    const opened = stepSession(next.session, { kind: 'doorOpened' }, sessionInput);
+    next = { ...next, session: opened.state };
+    for (const effect of opened.effects) effects.push({ kind: 'session', effect });
+  }
 
   // Step 5: a stage that activated gets its rule, and its round is placed.
   for (const effect of first.effects) {

@@ -7,6 +7,7 @@ import {
   createSession,
   stepSession,
   targetsActive,
+  travelDistanceOf,
   type JourneySegments,
   type SessionEffect,
   type SessionEvent,
@@ -54,6 +55,7 @@ function lanternTravelling(motion: MotionLevel): SessionState {
   return s;
 }
 
+const doorHallIndex = (): number => ROUTE.findIndex((step) => step.kind === 'travel' && step.journey === 'doorHall');
 const stageIndex = (stage: StageId): number => ROUTE.findIndex((step) => step.kind === 'stage' && step.stage === stage);
 
 describe('session machine (machine.test.ts)', () => {
@@ -85,20 +87,15 @@ describe('session machine (machine.test.ts)', () => {
         ],
       },
       'whisper-glade': { phase: 'PLAYING', effects: [{ kind: 'stageActivated', stage: 'whisper-glade' }] },
-      'whisper-hall': {
-        phase: 'PLAYING',
-        effects: [
-          { kind: 'stageActivated', stage: 'whisper-hall' },
-          { kind: 'titleShown', title: 'hall' },
-        ],
-      },
+      // The hall starts in front of its door, with no stage active yet (hall-level Req 13.1).
+      'whisper-hall': { phase: 'AT_DOOR', effects: [{ kind: 'doorReached' }] },
       bloom: { phase: 'BLOOM', effects: [{ kind: 'stageActivated', stage: 'bloom' }] },
     };
     for (const stage of STAGE_IDS) {
       const r = run(fresh(), { kind: 'startAt', stage });
       expect(r.state.phase).toBe(expected[stage].phase);
-      expect(r.state.stage).toBe(stage);
-      expect(r.state.step).toBe(stageIndex(stage));
+      expect(r.state.stage).toBe(stage === 'whisper-hall' ? null : stage);
+      expect(r.state.step).toBe(stage === 'whisper-hall' ? doorHallIndex() : stageIndex(stage));
       expect(r.state.done).toEqual([]);
       expect(r.effects).toEqual(expected[stage].effects);
     }
@@ -270,28 +267,107 @@ describe('session machine (machine.test.ts)', () => {
     expect(run(gentle, null, input(0, 'full')).state.travel?.level).toBe('gentle');
   });
 
-  it('journey B chains into the hall door, and the hall title shows on arrival (Req 2.5, 9.4)', () => {
+  /** A session that has played Whisper Glade and journey B and stands in front of the hall door. */
+  function atDoor(motion: MotionLevel = 'full'): SessionState {
+    let s = run(fresh(), { kind: 'startAt', stage: 'whisper-glade' }).state;
+    s = run(s, complete('whisper-glade')).state;
+    s = run(s, null, input(REWARD, motion)).state;
+    // The journey lasts longer in Gentle motion and is a cross-fade in Reduced, so the frames run until it has arrived.
+    for (let i = 0; i < 1000 && s.phase === 'TRAVELLING'; i++) s = run(s, null, input(DUR('journeyB'), motion)).state;
+    return s;
+  }
+
+  it('journey B stops in front of the hall door (AT_DOOR), and nothing starts the door travel but doorOpened (hall-level Req 1)', () => {
     let s = run(fresh(), { kind: 'startAt', stage: 'whisper-glade' }).state;
     s = run(s, complete('whisper-glade')).state;
     s = run(s, null, input(REWARD)).state;
     expect(s.travel?.segment.from).toBe(TEST_SEGMENTS.journeyB.from);
 
-    // Journey B arrives in front of the door. The door travel starts in the same phase, with no stop.
-    const atDoor = run(s, null, input(DUR('journeyB')));
-    expect(atDoor.state.phase).toBe('TRAVELLING');
-    expect(atDoor.state.step).toBe(ROUTE.findIndex((step) => step.kind === 'travel' && step.journey === 'doorHall'));
-    expect(atDoor.state.travel?.segment.from).toBe(TEST_SEGMENTS.doorHall.from);
-    expect(atDoor.effects).toEqual([{ kind: 'travelStarted', journey: 'doorHall' }]);
-    expect(targetsActive(atDoor.state)).toBe(false);
+    // Journey B arrives in front of the door and stops there.
+    const arrived = run(s, null, input(DUR('journeyB')));
+    expect(arrived.state.phase).toBe('AT_DOOR');
+    expect(arrived.state.stage).toBeNull();
+    expect(arrived.state.step).toBe(doorHallIndex());
+    expect(arrived.state.travel?.phase).toBe('arrived');
+    expect(arrived.effects).toEqual([{ kind: 'doorReached' }]);
+    expect(targetsActive(arrived.state)).toBe(true);
+    expect(arrived.state.done).toEqual(['whisper-glade']);
 
-    // The door arrives at the hall: the hall activates and its title shows.
-    const hall = run(atDoor.state, null, input(DUR('doorHall')));
-    expect(hall.state.phase).toBe('PLAYING');
-    expect(hall.state.stage).toBe('whisper-hall');
-    expect(hall.effects).toEqual([
-      { kind: 'stageActivated', stage: 'whisper-hall' },
+    // Time adds nothing in AT_DOOR, however long it runs.
+    const waited = run(arrived.state, null, input(DUR('doorHall') * 10));
+    expect(waited.state).toEqual(arrived.state);
+    expect(waited.effects).toEqual([]);
+  });
+
+  it('doorOpened starts the door travel and shows the hall title in the same step (hall-level Req 1.5, 2.4)', () => {
+    const opened = run(atDoor(), { kind: 'doorOpened' });
+    expect(opened.state.phase).toBe('TRAVELLING');
+    expect(opened.state.step).toBe(doorHallIndex());
+    expect(opened.state.travel?.segment.from).toBe(TEST_SEGMENTS.doorHall.from);
+    expect(opened.effects).toEqual([
+      { kind: 'travelStarted', journey: 'doorHall' },
       { kind: 'titleShown', title: 'hall' },
     ]);
+    expect(targetsActive(opened.state)).toBe(false);
+    // A step that makes a transition adds no time.
+    expect(opened.state.travel?.part?.elapsedMs ?? 0).toBe(0);
+  });
+
+  it('the door travel arrives at the hall, which activates without a title (hall-level Req 2.2)', () => {
+    const travelling = run(atDoor(), { kind: 'doorOpened' }).state;
+    const hall = run(travelling, null, input(DUR('doorHall')));
+    expect(hall.state.phase).toBe('PLAYING');
+    expect(hall.state.stage).toBe('whisper-hall');
+    expect(hall.effects).toEqual([{ kind: 'stageActivated', stage: 'whisper-hall' }]);
+  });
+
+  it('doorOpened is refused outside AT_DOOR and under a suspension flag, and a refusal changes nothing', () => {
+    const waiting = atDoor();
+    for (const suspension of [PAUSED, HELD, BOTH]) {
+      const r = run(waiting, { kind: 'doorOpened' }, input(0, 'full', suspension));
+      expect(r.state).toEqual(waiting);
+      expect(r.effects).toEqual([{ kind: 'ignored', reason: 'suspended' }]);
+    }
+    for (const state of [fresh(), lanternPlaying(), run(waiting, { kind: 'doorOpened' }).state]) {
+      const r = run(state, { kind: 'doorOpened' });
+      expect(r.state.phase).toBe(state.phase);
+      expect(r.effects).toEqual([{ kind: 'ignored', reason: 'phase' }]);
+    }
+  });
+
+  it('no stage completes in AT_DOOR, and nothing is done by waiting there (hall-level Req 1.5)', () => {
+    const waiting = atDoor();
+    for (const stage of STAGE_IDS) {
+      const r = run(waiting, complete(stage));
+      expect(r.state).toEqual(waiting);
+      expect(r.effects).toEqual([{ kind: 'ignored', reason: 'phase' }]);
+    }
+  });
+
+  it('a pause or a tracking hold in AT_DOOR changes nothing, and the stop keeps its travel distance', () => {
+    const waiting = atDoor();
+    for (const suspension of [PAUSED, HELD, BOTH]) {
+      expect(run(waiting, null, input(5000, 'full', suspension)).state).toEqual(waiting);
+    }
+    expect(travelDistanceOf(waiting)).toBe(TEST_SEGMENTS.journeyB.to);
+  });
+
+  it('the view distance in front of the door is the start of the door travel, whether the stop was reached by playing or by startAt (hall-level design 7.2)', () => {
+    const played = atDoor();
+    const shortcut = run(fresh(), { kind: 'startAt', stage: 'whisper-hall' }).state;
+    expect(shortcut.travel).toBeNull();
+    expect(travelDistanceOf(shortcut)).toBe(TEST_SEGMENTS.doorHall.from);
+    expect(travelDistanceOf(played)).toBe(TEST_SEGMENTS.doorHall.from);
+    expect(travelDistanceOf(fresh())).toBe(0);
+    expect(travelDistanceOf(lanternPlaying())).toBe(0);
+  });
+
+  it('a gentle and a reduced session stop at the door too', () => {
+    for (const motion of ['gentle', 'reduced'] as const) {
+      const waiting = atDoor(motion);
+      expect(waiting.phase).toBe('AT_DOOR');
+      expect(run(waiting, { kind: 'doorOpened' }, input(0, motion)).state.travel?.level).toBe(motion);
+    }
   });
 
   it('bloom completion moves to SAVED, and endCardShown changes nothing (Req 9.3)', () => {
@@ -324,6 +400,8 @@ describe('session machine (machine.test.ts)', () => {
     s = step(s, complete('whisper-glade'), input(0));
     s = step(s, null, input(REWARD));
     s = step(s, null, input(DUR('journeyB')));
+    expect(s.phase).toBe('AT_DOOR');
+    s = step(s, { kind: 'doorOpened' }, input(0));
     s = step(s, null, input(DUR('doorHall')));
     s = step(s, complete('whisper-hall'), input(0));
     s = step(s, null, input(REWARD));

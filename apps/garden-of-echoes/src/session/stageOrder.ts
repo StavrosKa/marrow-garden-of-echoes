@@ -12,7 +12,8 @@ export type JourneyId = 'journeyA' | 'journeyB' | 'doorHall' | 'doorGarden';
 
 export type RouteStep =
   | { readonly kind: 'stage'; readonly stage: StageId }
-  | { readonly kind: 'travel'; readonly journey: JourneyId };
+  /** A travel. A gated travel waits at its start for an event (a door that the player opens), and shows its title when it starts. */
+  | { readonly kind: 'travel'; readonly journey: JourneyId; readonly gated?: true };
 
 /** The order of the session: lantern, journey A, whisper glade, journey B, the hall door, the hall, the garden door, bloom. */
 export const ROUTE: readonly RouteStep[] = Object.freeze([
@@ -20,7 +21,7 @@ export const ROUTE: readonly RouteStep[] = Object.freeze([
   { kind: 'travel', journey: 'journeyA' },
   { kind: 'stage', stage: 'whisper-glade' },
   { kind: 'travel', journey: 'journeyB' },
-  { kind: 'travel', journey: 'doorHall' },
+  { kind: 'travel', journey: 'doorHall', gated: true },
   { kind: 'stage', stage: 'whisper-hall' },
   { kind: 'travel', journey: 'doorGarden' },
   { kind: 'stage', stage: 'bloom' },
@@ -29,10 +30,12 @@ export const ROUTE: readonly RouteStep[] = Object.freeze([
 /** The two titles of Req 9.4. */
 export type TitleId = 'lantern' | 'hall';
 
-/** The stages that have a title, and which title. The machine shows the title when the stage activates (Req 9.4). */
+/** The title that fades in when the gated door travel starts (hall-level Req 2.4): the door has opened. */
+export const DOOR_TITLE: TitleId = 'hall';
+
+/** The stages that have a title, and which title. The machine shows the title when the stage activates (Req 9.4). The hall title comes from the door (DOOR_TITLE). */
 export const TITLE_OF: Readonly<Partial<Record<StageId, TitleId>>> = Object.freeze({
   'lantern-glade': 'lantern',
-  'whisper-hall': 'hall',
 });
 
 /**

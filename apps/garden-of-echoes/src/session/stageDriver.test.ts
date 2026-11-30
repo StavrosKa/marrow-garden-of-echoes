@@ -243,11 +243,39 @@ describe('the garden session on Lantern Glade', () => {
   });
 });
 
+/**
+ * A placeholder stage in play, started by the ?start shortcut. The hall starts in front of its door, and the driver opens
+ * the door at once (hall-level task 2), so the frames run until the door travel has arrived and the stage is active.
+ */
+function placeholderInPlay(stage: 'whisper-hall' | 'bloom'): GardenState {
+  let state = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage } })).state;
+  for (let i = 0; i < 1000 && state.stage === null; i++) state = stepGarden(env, state, frame()).state;
+  return state;
+}
+
 describe('the placeholder stages (requirements 9.1, 9.2)', () => {
+  it('hall-level 1: the hall starts in front of its door and the door opens, then the hall stage is placed', () => {
+    const started = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage: 'whisper-hall' } }));
+    const doors = started.effects.flatMap((effect) => (effect.kind === 'session' ? [effect.effect.kind] : []));
+    expect(doors).toEqual(['doorReached', 'travelStarted', 'titleShown']);
+    expect(started.state.session.phase).toBe('TRAVELLING');
+    expect(started.state.stage).toBeNull();
+    expect(placeholderInPlay('whisper-hall').session.phase).toBe('PLAYING');
+  });
+
+  it('hall-level 1: a pause keeps the door shut until the game resumes', () => {
+    let state = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage: 'whisper-hall' }, suspension: PAUSED })).state;
+    expect(state.session.phase).toBe('AT_DOOR');
+    for (let i = 0; i < 5; i++) state = stepGarden(env, state, frame({ suspension: PAUSED })).state;
+    expect(state.session.phase).toBe('AT_DOOR');
+    state = stepGarden(env, state, frame()).state;
+    expect(state.session.phase).toBe('TRAVELLING');
+  });
+
   it.each(['whisper-hall', 'bloom'] as const)(
     '%s: its one target is placed through placeRound, has one hit area and one drawn marker',
     (stage) => {
-      const state = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage } })).state;
+      const state = placeholderInPlay(stage);
       expect(state.placed?.points).toHaveLength(1);
       expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId)).toEqual([`${stage}:target`]);
       expect(drawnTargetsOf(state, env.reach.frame).map((target) => target.id)).toEqual([`${stage}:target`]);
@@ -257,7 +285,7 @@ describe('the placeholder stages (requirements 9.1, 9.2)', () => {
   it.each(['whisper-hall', 'bloom'] as const)(
     '%s: a dwell on the target completes the stage, and stageCompleted is not sent before the dwell',
     (stage) => {
-      let state = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage } })).state;
+      let state = placeholderInPlay(stage);
       const rewardFrames: number[] = [];
       let frames = 0;
       while (state.session.done.length === 0 && frames < 200) {

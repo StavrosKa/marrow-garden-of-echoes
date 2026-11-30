@@ -50,6 +50,7 @@ type Act =
   | 'calibrated'
   | 'setupDone'
   | 'startAt'
+  | 'doorOpened'
   | 'endCardShown'
   | 'none';
 
@@ -69,6 +70,7 @@ const genAct: fc.Arbitrary<Act> = fc.oneof(
   { weight: 2, arbitrary: fc.constant<Act>('setupDone') },
   { weight: 2, arbitrary: fc.constant<Act>('calibrated') },
   { weight: 1, arbitrary: fc.constant<Act>('startAt') },
+  { weight: 3, arbitrary: fc.constant<Act>('doorOpened') },
   { weight: 1, arbitrary: fc.constant<Act>('endCardShown') },
   { weight: 4, arbitrary: fc.constant<Act>('none') },
 );
@@ -97,6 +99,8 @@ function resolve(s: SessionState, step: AbstractStep): SessionEvent | null {
       return { kind: 'endCardShown' };
     case 'startAt':
       return { kind: 'startAt', stage: step.pick };
+    case 'doorOpened':
+      return { kind: 'doorOpened' };
     case 'completeActive':
       return active();
     case 'completeOther': {
@@ -183,8 +187,8 @@ describe('session machine properties (machine.properties.test.ts)', () => {
     );
   });
 
-  it('P3: no completion is accepted while entering, travelling, celebrating, in setup, calibrating or saved (Req 1.4)', () => {
-    const closed: readonly Phase[] = ['SETUP', 'CALIBRATING', 'ENTERING', 'CELEBRATING', 'TRAVELLING', 'SAVED'];
+  it('P3: no completion is accepted while entering, travelling, celebrating, at the door, in setup, calibrating or saved (Req 1.4)', () => {
+    const closed: readonly Phase[] = ['SETUP', 'CALIBRATING', 'ENTERING', 'CELEBRATING', 'TRAVELLING', 'AT_DOOR', 'SAVED'];
     fc.assert(
       fc.property(genScript, genStage, (script, stage) => {
         const problems: string[] = [];
@@ -242,7 +246,7 @@ describe('session machine properties (machine.properties.test.ts)', () => {
     );
   });
 
-  it('P6: targets are active only in PLAYING or BLOOM, after travel has arrived (Req 2.7)', () => {
+  it('P6: targets are active only in PLAYING, BLOOM or AT_DOOR, after travel has arrived (Req 2.7)', () => {
     fc.assert(
       fc.property(genScript, (script) => {
         const problems: string[] = [];
@@ -250,7 +254,7 @@ describe('session machine properties (machine.properties.test.ts)', () => {
         script.forEach((step, i) => {
           s = stepSession(s, resolve(s, step), inputOf(step)).state;
           if (targetsActive(s)) {
-            if (s.phase !== 'PLAYING' && s.phase !== 'BLOOM') problems.push(`step ${i}: targets active in ${s.phase}`);
+            if (s.phase !== 'PLAYING' && s.phase !== 'BLOOM' && s.phase !== 'AT_DOOR') problems.push(`step ${i}: targets active in ${s.phase}`);
             if (s.travel !== null && s.travel.phase !== 'arrived') problems.push(`step ${i}: targets active while travel is ${s.travel.phase}`);
           }
           if (s.phase === 'TRAVELLING' && targetsActive(s)) problems.push(`step ${i}: targets active while travelling`);
@@ -294,6 +298,36 @@ describe('session machine properties (machine.properties.test.ts)', () => {
     );
   });
 
+  it('P9: doorOpened is accepted exactly in AT_DOOR with no flag, a refusal changes nothing, and it is accepted at most once per run (hall-level Req 1.5)', () => {
+    fc.assert(
+      fc.property(genScript, genSuspension, (script, suspension) => {
+        const problems: string[] = [];
+        let s = createSession(TEST_SEGMENTS);
+        let accepted = 0;
+        script.forEach((step, i) => {
+          const r = stepSession(s, resolve(s, step), inputOf(step));
+          if (r.effects.some((e) => e.kind === 'travelStarted' && e.journey === 'doorHall')) accepted += 1;
+          if (r.effects.some((e) => e.kind === 'doorReached') && r.state.phase !== 'AT_DOOR') problems.push(`step ${i}: doorReached outside AT_DOOR`);
+          s = r.state;
+        });
+        if (accepted > 1) problems.push(`the door travel started ${accepted} times`);
+        const before = s;
+        const r = stepSession(before, { kind: 'doorOpened' }, { dtMs: 0, motion: 'full', suspension });
+        const suspended = suspension.paused || suspension.holdActive;
+        const expectAccepted = before.phase === 'AT_DOOR' && !suspended;
+        const gotAccepted = r.effects.some((e) => e.kind === 'travelStarted');
+        if (gotAccepted !== expectAccepted) problems.push(`accepted=${gotAccepted}, expected ${expectAccepted} in ${before.phase}`);
+        if (!gotAccepted) {
+          const reason = before.phase !== 'AT_DOOR' ? 'phase' : 'suspended';
+          if (!r.effects.some((e) => e.kind === 'ignored' && e.reason === reason)) problems.push(`refusal ${reason} missing`);
+          if (JSON.stringify(r.state) !== JSON.stringify(before)) problems.push('a refused doorOpened changed the state');
+        }
+        expect(problems).toEqual([]);
+      }),
+      { numRuns: RUNS },
+    );
+  });
+
   it('P8: a compliant driver reaches SAVED within a bounded number of steps, for every motion level', () => {
     // The bound: the longest session in time (Gentle travel, the slowest level) plus a slack of one maximum step for
     // each transition, divided by the smallest step the generator uses.
@@ -322,7 +356,8 @@ describe('session machine properties (machine.properties.test.ts)', () => {
         feed({ kind: 'setupDone' });
         feed({ kind: 'calibrated' });
         while (s.phase !== 'SAVED' && steps < stepBound) {
-          feed(targetsActive(s) && s.stage !== null ? { kind: 'stageCompleted', stage: s.stage } : null);
+          if (s.phase === 'AT_DOOR') feed({ kind: 'doorOpened' });
+          else feed(targetsActive(s) && s.stage !== null ? { kind: 'stageCompleted', stage: s.stage } : null);
         }
         if (s.phase !== 'SAVED') problems.push(`not SAVED after ${steps} steps (bound ${stepBound}), phase ${s.phase}`);
         if (ignored > 0) problems.push(`${ignored} ignored effects in a compliant run`);
@@ -334,7 +369,7 @@ describe('session machine properties (machine.properties.test.ts)', () => {
   });
 
   it('every phase the machine can reach is visited across the property runs', () => {
-    const required: readonly Phase[] = ['ENTERING', 'PLAYING', 'CELEBRATING', 'TRAVELLING', 'BLOOM', 'SAVED'];
+    const required: readonly Phase[] = ['ENTERING', 'PLAYING', 'CELEBRATING', 'TRAVELLING', 'AT_DOOR', 'BLOOM', 'SAVED'];
     const missing = required.filter((phase) => !visited.has(phase));
     expect(missing).toEqual([]);
   });

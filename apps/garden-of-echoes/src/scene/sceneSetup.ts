@@ -3,7 +3,7 @@
 // distance and cover, whether the session is travelling, and which targets are active and shown. The head offsets come from
 // the caller: the interaction head for the targets, and the live head for the decorative layers.
 import type { MotionLevel, Vec2 } from 'marrow/core';
-import type { SessionState } from '../session/machine';
+import { travelDistanceOf, type SessionState } from '../session/machine';
 import { ROUTE } from '../session/stageOrder';
 import { resolveLayerTable, TUNING as WORLD_TUNING, type LayerTableEntry, type Rect, type View } from 'world-view';
 import type { FrameData, ImageSpec, SceneLayerSpec, SceneTarget, ShapeSpec } from 'world-view/pixi';
@@ -259,7 +259,7 @@ export interface FrameInput {
 /** The frame data of the Scene Manager: the view of the travel, the head offsets and the targets' states. */
 export function frameDataOf(input: FrameInput): FrameData {
   const travel = input.session.travel;
-  const view: View = { travel: travel?.distance ?? 0, head: input.head };
+  const view: View = { travel: travelDistanceOf(input.session), head: input.head };
   return {
     view,
     interactionView: view,

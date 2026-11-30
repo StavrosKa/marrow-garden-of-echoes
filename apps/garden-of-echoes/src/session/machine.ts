@@ -17,10 +17,23 @@ import {
   type TravelSegment,
   type TravelState,
 } from 'world-view';
-import { ROUTE, TITLE_OF, type JourneyId, type StageId, type TitleId } from './stageOrder';
+import { DOOR_TITLE, ROUTE, TITLE_OF, type JourneyId, type StageId, type TitleId } from './stageOrder';
 import { APP_SESSION_TUNING } from './tuning';
 
-export type Phase = 'SETUP' | 'CALIBRATING' | 'ENTERING' | 'PLAYING' | 'CELEBRATING' | 'TRAVELLING' | 'BLOOM' | 'SAVED';
+/**
+ * AT_DOOR (hall-level design 2.4): a travel that the route marks as gated waits here, in front of its door, with the
+ * previous travel arrived. No stage is active and no time runs. `doorOpened` starts the travel.
+ */
+export type Phase =
+  | 'SETUP'
+  | 'CALIBRATING'
+  | 'ENTERING'
+  | 'PLAYING'
+  | 'CELEBRATING'
+  | 'TRAVELLING'
+  | 'AT_DOOR'
+  | 'BLOOM'
+  | 'SAVED';
 
 /** The two suspension flags, read from the input each step (Req 1.4, 1.5). A tracking hold is a flag, not a stage. */
 export interface Suspension {
@@ -52,6 +65,8 @@ export type SessionEvent =
   | { readonly kind: 'calibrated' }
   | { readonly kind: 'startAt'; readonly stage: StageId }
   | { readonly kind: 'stageCompleted'; readonly stage: StageId }
+  /** The player has opened the door in front of a gated travel (hall-level Req 1.5). */
+  | { readonly kind: 'doorOpened' }
   | { readonly kind: 'endCardShown' };
 
 export interface SessionInput {
@@ -69,6 +84,8 @@ export type SessionEffect =
   | { readonly kind: 'rewardStarted'; readonly stage: StageId }
   | { readonly kind: 'travelStarted'; readonly journey: JourneyId }
   | { readonly kind: 'titleShown'; readonly title: TitleId }
+  /** The session has stopped in front of a gated travel and waits for `doorOpened`. */
+  | { readonly kind: 'doorReached' }
   | { readonly kind: 'ignored'; readonly reason: IgnoreReason };
 
 export interface SessionStep {
@@ -130,6 +147,23 @@ function stepOf(stage: StageId): number {
   return index;
 }
 
+/** The route index of the gated travel right before a stage, or -1 when no gated travel precedes it. */
+function gateBefore(stage: StageId): number {
+  const index = stepOf(stage) - 1;
+  const step = ROUTE[index];
+  return step !== undefined && step.kind === 'travel' && step.gated === true ? index : -1;
+}
+
+/**
+ * The travel distance of the session's view. It is the travel's own distance, and in front of a gated door that was
+ * reached by `startAt` (no travel yet) it is the start of the gated travel (hall-level design 7.2, gap 2).
+ */
+export function travelDistanceOf(state: SessionState): number {
+  if (state.travel !== null) return state.travel.distance;
+  if (state.phase !== 'AT_DOOR') return 0;
+  return state.segments[journeyAt(state.step)].from;
+}
+
 /** The travel at a ROUTE index. The route is fixed, so a travel index that is not a travel is a bug. */
 function journeyAt(index: number): JourneyId {
   const step = ROUTE[index];
@@ -153,6 +187,13 @@ const refuse = (state: SessionState, reason: IgnoreReason): Outcome => stay(stat
  * its title, and any other stage starts in PLAYING, or in BLOOM for bloom (table rows 2, 3).
  */
 function begin(state: SessionState, stage: StageId): Outcome {
+  // A stage that follows a gated travel starts in front of that door (hall-level Req 13.1).
+  const gate = gateBefore(stage);
+  if (gate >= 0) {
+    return move({ ...state, phase: 'AT_DOOR', stage: null, done: [], step: gate, timerMs: 0, travel: null }, [
+      { kind: 'doorReached' },
+    ]);
+  }
   const phase: Phase = stage === ENTRY_STAGE ? 'ENTERING' : stage === 'bloom' ? 'BLOOM' : 'PLAYING';
   const timerMs = phase === 'ENTERING' ? APP_SESSION_TUNING.entryTitleMs : 0;
   return move({ ...state, phase, stage, done: [], step: stepOf(stage), timerMs, travel: null }, activation(stage));
@@ -170,6 +211,21 @@ function complete(state: SessionState, stage: StageId, input: SessionInput): Out
   return move({ ...state, phase: 'CELEBRATING', timerMs: APP_SESSION_TUNING.rewardToTravelMs, done }, [reward]);
 }
 
+/**
+ * The door in front of a gated travel opens (hall-level design 2.4). It is accepted only in AT_DOOR and with no suspension
+ * flag. It starts the travel and shows the door's title in the same step.
+ */
+function openDoor(state: SessionState, input: SessionInput): Outcome {
+  if (state.phase !== 'AT_DOOR') return refuse(state, 'phase');
+  if (input.suspension.paused || input.suspension.holdActive) return refuse(state, 'suspended');
+  const journey = journeyAt(state.step);
+  const travel = startTravel(createTravel(state.segments[journey]), input.motion);
+  return move({ ...state, phase: 'TRAVELLING', stage: null, timerMs: 0, travel }, [
+    { kind: 'travelStarted', journey },
+    { kind: 'titleShown', title: DOOR_TITLE },
+  ]);
+}
+
 /** The events of one step (table rows 1 to 3, 5, 6 and 10 and the ignored rows of 11). */
 function handleEvent(state: SessionState, event: SessionEvent, input: SessionInput): Outcome {
   switch (event.kind) {
@@ -181,6 +237,8 @@ function handleEvent(state: SessionState, event: SessionEvent, input: SessionInp
       return state.phase === 'SETUP' || state.phase === 'CALIBRATING' ? begin(state, event.stage) : refuse(state, 'phase');
     case 'stageCompleted':
       return complete(state, event.stage, input);
+    case 'doorOpened':
+      return openDoor(state, input);
     case 'endCardShown':
       return state.phase === 'SAVED' ? stay(state) : refuse(state, 'phase');
   }
@@ -205,7 +263,10 @@ function advanceTravel(state: SessionState, input: SessionInput, live: boolean):
   const next = ROUTE[index];
   if (next === undefined) throw new Error(`route index ${index} is past the end`);
   if (next.kind === 'travel') {
-    // Journey B ends in front of the hall door. The door travel starts at once, with no stop and no target.
+    // Journey B ends in front of the hall door. A gated door stops here until the player opens it (AT_DOOR).
+    if (next.gated === true) {
+      return move({ ...state, phase: 'AT_DOOR', stage: null, step: index, travel: result.state }, [{ kind: 'doorReached' }]);
+    }
     const travel = startTravel(createTravel(state.segments[next.journey]), input.motion);
     return move({ ...state, step: index, travel }, [{ kind: 'travelStarted', journey: next.journey }]);
   }
@@ -248,10 +309,10 @@ export function stepSession(state: SessionState, event: SessionEvent | null, inp
 }
 
 /**
- * True when targets may be active: the phase is PLAYING or BLOOM, and travel has arrived (or no travel has
+ * True when targets may be active: the phase is PLAYING, BLOOM or AT_DOOR, and travel has arrived (or no travel has
  * started yet). Req 2.7: targets never become active while travelling.
  */
 export function targetsActive(state: SessionState): boolean {
   const arrived = state.travel === null || state.travel.phase === 'arrived';
-  return (state.phase === 'PLAYING' || state.phase === 'BLOOM') && arrived;
+  return (state.phase === 'PLAYING' || state.phase === 'BLOOM' || state.phase === 'AT_DOOR') && arrived;
 }
