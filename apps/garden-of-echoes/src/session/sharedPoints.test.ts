@@ -26,7 +26,7 @@ function envFor(grids: WristGrids, activeWrists: WristId[], fixture: ReachFixtur
     content: {
       lantern: loadLanternGlade(lanternJson),
       whisper: loadWhisperGlade(whisperGladeJson),
-      placeholders: { 'whisper-hall': loadWhisperHall(whisperHallJson), bloom: loadBloom(bloomJson) },
+      hall: loadWhisperHall(whisperHallJson), placeholders: { bloom: loadBloom(bloomJson) },
     },
     reach: { grids, activeWrists, mapping: fixture.mapping, frame: PLAY_FRAME },
   };

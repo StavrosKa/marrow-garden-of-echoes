@@ -35,6 +35,7 @@ import { createTonePlayer } from '../audio/tonePlayer';
 import { loadSegments } from '../journeys/journeys';
 import segmentsJson from '../journeys/segments.json';
 import { APP_SESSION_TUNING, headScaleOf } from '../session/tuning';
+import { HALL_TUNING } from '../stages/whisper-hall/tuning';
 import { loadLanternGlade } from '../stages/lantern-glade/content';
 import lanternJson from '../stages/lantern-glade/content.json';
 import { loadWhisperGlade } from '../stages/whisper-glade/content';
@@ -118,6 +119,10 @@ export function markerStyleOf(shape: DrawnTarget['shape']): CSSProperties {
       return { background: theme.lanternGlow, borderRadius: '50%' };
     case 'candles':
       return { background: theme.grey7, borderRadius: '0.15em' };
+    case 'echo':
+      return { background: theme.grey6, borderRadius: '50%', boxShadow: `0 0 0 0.15em ${theme.lanternGlow}` };
+    case 'replay':
+      return { background: theme.lanternWarm, borderRadius: '0.15em' };
   }
 }
 
@@ -243,10 +248,8 @@ function environment(calibrated: CalibratedReach | null): GardenEnv {
     content: {
       lantern: loadLanternGlade(lanternJson),
       whisper: loadWhisperGlade(whisperGladeJson),
-      placeholders: {
-        'whisper-hall': loadWhisperHall(whisperHallJson),
-        bloom: loadBloom(bloomJson),
-      },
+      hall: loadWhisperHall(whisperHallJson),
+      placeholders: { bloom: loadBloom(bloomJson) },
     },
     reach: { grids: reach.grids, activeWrists: reach.activeWrists, mapping: reach.mapping, frame: { aspect: ASPECT, sceneScale: 1 } },
   };
@@ -427,7 +430,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         suspension: { paused, holdActive },
         pointers,
         helpRequested,
-        head: scaledHead(headStep.offset, headScaleOf(motion)),
+        // Inside the hall the walls are close, so the head offsets are smaller still (hall-level Req 3.2, steering 8).
+        head: scaledHead(headStep.offset, headScaleOf(motion) * (current.stage?.kind === 'hall' ? HALL_TUNING.hallHeadScale : 1)),
       };
       first = false;
       const step = stepGarden(env, current, frameInput);
@@ -605,7 +609,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   const state = gameRef.current;
   const title = titleRef.current;
   const ended = state !== null && state.session.phase === 'SAVED';
-  const inRound = state !== null && state.session.phase === 'PLAYING' && state.stage?.kind === 'whisper';
+  const inRound = state !== null && state.session.phase === 'PLAYING' && (state.stage?.kind === 'whisper' || state.stage?.kind === 'hall');
   const env = envRef.current;
   const targets = state !== null && env !== null ? drawnTargetsOf(state, env.reach.frame, state.view.interaction) : [];
   // The dwell rings sit at the markers' centres, so they follow the head view the markers follow (Req 17.15).

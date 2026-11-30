@@ -33,6 +33,19 @@ import type { PlaceholderContent, SlotSpec } from '../stages/shared/placeholderC
 import { createPlaceholder, stepPlaceholder, type PlaceholderState } from '../stages/shared/placeholderRule';
 import type { WhisperGladeContent } from '../stages/whisper-glade/content';
 import { PATH_TARGET_IDS, type PathOption } from '../stages/whisper-glade/pathChoice';
+import type { WhisperHallContent } from '../stages/whisper-hall/content';
+import {
+  createDoor,
+  hallCueOf,
+  hallLineKey,
+  REPLAY_TARGET_ID,
+  startHall,
+  stepDoor,
+  stepHall,
+  type DoorState,
+  type HallEvent,
+  type HallState,
+} from '../stages/whisper-hall/rules';
 import {
   lineKey as whisperLineKey,
   presentedTargetId,
@@ -49,11 +62,14 @@ const MOTOR_STEP_ALLOWED = true;
 /** The seed of a session when the caller gives none. Tests and the simulator pass their own (Req 19). */
 export const DEFAULT_SEED = 42;
 
-/** The stages that are placeholders in this spec: each has one target and its own content (design 4.1). */
-export type PlaceholderStageId = 'whisper-hall' | 'bloom';
+/** The stages that are placeholders: each has one target and its own content (design 4.1). Only Bloom is one now. */
+export type PlaceholderStageId = 'bloom';
 
 /** The shape that marks a whisper target: a blue drop or a gold leaf (Req 5.6), or one of the two path options (Req 8.1). */
 export type WhisperShape = 'drop' | 'leaf' | PathOption;
+
+/** The shape of a hall target: an echo object, or the replay target (hall-level Req 5.1, 5.6). */
+export type HallShape = 'echo' | 'replay';
 
 /** One target of Whisper Glade: its id, its point on the interaction layer (the same object placeRound returns) and its shape. */
 export interface WhisperTarget {
@@ -65,6 +81,7 @@ export interface WhisperTarget {
 export interface GardenContent {
   readonly lantern: LanternGladeContent;
   readonly whisper: WhisperGladeContent;
+  readonly hall: WhisperHallContent;
   readonly placeholders: Readonly<Record<PlaceholderStageId, PlaceholderContent>>;
 }
 
@@ -93,7 +110,17 @@ export type ActiveStage =
       readonly targets: readonly WhisperTarget[];
       readonly round: number;
     }
-  | { readonly kind: 'placeholder'; readonly id: PlaceholderStageId; readonly rule: PlaceholderState; readonly copy: string; readonly round: number };
+  | { readonly kind: 'placeholder'; readonly id: PlaceholderStageId; readonly rule: PlaceholderState; readonly copy: string; readonly round: number }
+  /** The door target in front of the hall (hall-level Req 1). */
+  | { readonly kind: 'hall-door'; readonly id: 'whisper-hall'; readonly rule: DoorState; readonly copy: string; readonly round: number }
+  /** The Echo challenge. The roles hold the placed points of the three echo objects and of the replay target, by identity. */
+  | { readonly kind: 'hall'; readonly id: 'whisper-hall'; readonly rule: HallState; readonly roles: HallRoles; readonly round: number };
+
+/** The placed world points of the hall's targets: the three echo objects in the order of their stems, and the replay target. */
+export interface HallRoles {
+  readonly echoes: readonly WorldPoint[];
+  readonly replay: WorldPoint;
+}
 
 export interface GardenState {
   readonly session: SessionState;
@@ -117,6 +144,11 @@ export interface GardenState {
    * level 10.5, commit A). It is set on each frame, before the dwell, from the frame's pointers.
    */
   readonly lanternGate: boolean;
+  /**
+   * The hall targets that wait: a valid pointer was inside their circle when the player's turn opened, so they activate only
+   * after it has left (hall-level Req 4.6, design 2.5). Plain data, so the state stays comparable.
+   */
+  readonly hallGate: readonly string[];
 }
 
 /**
@@ -159,7 +191,13 @@ export type GardenEffect =
   | { readonly kind: 'attention'; readonly event: AttentionEvent }
   | { readonly kind: 'pathChosen'; readonly option: PathOption }
   | { readonly kind: 'help'; readonly output: HelpOutput }
-  | { readonly kind: 'noSlot' };
+  | { readonly kind: 'noSlot' }
+  /** One event of the Echo challenge, as the rule gives it (hall-level design 2.5). */
+  | { readonly kind: 'hall'; readonly event: HallEvent }
+  /** A note of the hall sounds and shows its cue: in the playback, or when the player enters it (Req 9.4). */
+  | { readonly kind: 'echoCue'; readonly index: number; readonly source: 'playback' | 'entry' }
+  | { readonly kind: 'candlesLit'; readonly count: number; readonly total: number }
+  | { readonly kind: 'roomWarmed'; readonly warmth: number };
 
 export interface GardenStep {
   readonly state: GardenState;
@@ -187,6 +225,35 @@ export function helpEventsOf(event: AttentionEvent, flags: HelpFlags): HelpEvent
 export function playbackAfter(event: AttentionEvent, previous: boolean): boolean {
   if (event.kind === 'demonstrationStarted') return true;
   if (event.kind === 'presentationStarted' || event.kind === 'roundFinished') return false;
+  return previous;
+}
+
+/**
+ * The help events of one event of the Echo challenge (hall-level design 2.5). A round starts with its length as its steps, a
+ * wrong item is a cognitive difficulty, each correct entry is a step, a help step is "continue with help", and a completed
+ * round ends the round (a mistake never removes progress, Req 7.1).
+ */
+export function helpEventsOfHall(event: HallEvent, flags: HelpFlags): HelpEvent[] {
+  switch (event.kind) {
+    case 'roundStarted':
+      return [{ kind: 'roundStarted', steps: event.sequence.length, ...flags }];
+    case 'mistake':
+      return [{ kind: 'difficulty', axis: 'cognitive', ...flags }];
+    case 'entered':
+      return [{ kind: 'stepCompleted', ...flags }];
+    case 'helpStep':
+      return [{ kind: 'continueWithHelp', ...flags }];
+    case 'roundCompleted':
+      return [{ kind: 'roundEnded', motorStepAllowed: MOTOR_STEP_ALLOWED, ...flags }];
+    default:
+      return [];
+  }
+}
+
+/** Whether the hall's playback is on after an event: it starts with the playback and ends when the turn opens or the round does. */
+export function hallPlaybackAfter(event: HallEvent, previous: boolean): boolean {
+  if (event.kind === 'playbackStarted') return true;
+  if (event.kind === 'yourTurn' || event.kind === 'roundCompleted') return false;
   return previous;
 }
 
@@ -262,6 +329,7 @@ export function createGarden(segments: JourneySegments, seed: number = DEFAULT_S
     rng: seedRng(seed),
     view: createView(),
     lanternGate: false,
+    hallGate: [],
   };
 }
 
@@ -397,6 +465,7 @@ function activate(env: GardenEnv, state: GardenState, id: StageId, frame: Garden
       rng: started.rng,
     };
   }
+  if (id === 'whisper-hall') return activateHall(env, state, frame, effects);
   // A placeholder stage has one target, placed through placeRound like a lantern round (Req 9.1, 9.2).
   const content = env.content.placeholders[id];
   // The content has one slot per placeholder stage (validatePlaceholder needs at least one); the first one is the target.
@@ -413,6 +482,116 @@ function activate(env: GardenEnv, state: GardenState, id: StageId, frame: Garden
     placed,
     rounds: round,
   };
+}
+
+/**
+ * Places the door target when the session stops in front of the hall door (hall-level Req 1.1, 1.2). The door slot is
+ * anchored at the travel where the stop is, so its depth scale is 1 there. No usable slot gives the no-slot screen.
+ */
+function placeDoor(env: GardenEnv, state: GardenState, effects: GardenEffect[]): GardenState {
+  const round = state.rounds + 1;
+  const content = env.content.hall;
+  const slot = content.door.slot;
+  const placed = placeOn(env, state, [placeholderPointOf(slot)], 1, placeholderLayerOf(slot));
+  if (placed.kind === 'none') {
+    effects.push({ kind: 'noSlot' });
+    return { ...state, stage: null, placed: null, rounds: round };
+  }
+  return {
+    ...state,
+    stage: { kind: 'hall-door', id: 'whisper-hall', rule: createDoor(), copy: content.door.copy, round },
+    placed,
+    rounds: round,
+  };
+}
+
+/**
+ * Starts the Echo challenge when the door travel has arrived (hall-level Req 5.1 to 5.5). The three echo objects and the
+ * replay target are placed at once into the comfort region, from the authored candidate slots. The roles follow the authored
+ * order of the chosen slots: the three lowest are the echo objects, in the order of their stems, and the highest is the
+ * replay target. This is the only read of the help levels for the stage, and the points stay for both rounds.
+ */
+function activateHall(env: GardenEnv, state: GardenState, frame: GardenFrame, effects: GardenEffect[]): GardenState {
+  const round = state.rounds + 1;
+  const content = env.content.hall;
+  const candidates = content.echoes.slots.map(placeholderPointOf);
+  const first = content.echoes.slots[0];
+  if (first === undefined) throw new Error('whisper-hall: the content has no echo slot');
+  const shown = content.echoes.objects.length + 1;
+  const placed = placeOn(env, state, candidates, shown, placeholderLayerOf(first));
+  // The echo objects and the replay target are shown together, so they need four distinct points (Req 5.1, 5.3).
+  if (placed.kind !== 'simultaneous' || placed.points.length < shown) {
+    effects.push({ kind: 'noSlot' });
+    return { ...state, stage: null, placed: null, rounds: round };
+  }
+  const chosen = placed.points
+    .map((point) => ({ point, order: candidates.indexOf(point) }))
+    .sort((a, b) => a.order - b.order)
+    .map((entry) => entry.point);
+  const replay = chosen[chosen.length - 1];
+  if (replay === undefined) throw new Error('whisper-hall: no replay point');
+  const hall = startHall(content, state.rng, frame.motion);
+  const next: GardenState = {
+    ...state,
+    stage: { kind: 'hall', id: 'whisper-hall', rule: hall, roles: { echoes: chosen.slice(0, chosen.length - 1), replay }, round },
+    placed,
+    rounds: round,
+    rng: hall.rng,
+    hallGate: [],
+  };
+  return helpStep(next, [{ kind: 'roundStarted', steps: hall.recall?.sequence.length ?? 0, ...flagsOf(next) }], effects);
+}
+
+/**
+ * The hall targets that have a valid pointer inside their circle, at the head view of the frame. The player's turn latches
+ * them (hall-level Req 4.6): a target in this list waits until the pointer has left it.
+ */
+function hallInsideIds(state: GardenState, pointers: readonly PointerInput[], frame: ProjectionFrame, head: Vec2): string[] {
+  const stage = state.stage;
+  const placed = state.placed;
+  if (stage === null || stage.kind !== 'hall' || placed === null) return [];
+  const view = viewOf(state.session, head);
+  const ids = [...stage.rule.items, REPLAY_TARGET_ID];
+  return ids.filter((id) => {
+    const found = placedTargetOf(state, id);
+    if (found === null) return false;
+    const screen = targetScreen(found.point, placed.snapshot.radius, view, frame, WORLD_TUNING);
+    if (screen === null) return false;
+    return pointers.some(
+      (pointer) => pointer.valid && Math.hypot(pointer.pos.x - screen.position.x, pointer.pos.y - screen.position.y) <= screen.radius,
+    );
+  });
+}
+
+/**
+ * The events of one step of the Echo challenge, in order: each is an effect, its cue and candle effects follow it, its help
+ * events run through the policy, and the playback flag follows the events (hall-level design 2.5).
+ */
+function hallStep(state: GardenState, events: readonly HallEvent[], effects: GardenEffect[]): GardenState {
+  const stage = state.stage;
+  if (stage === null || stage.kind !== 'hall') return state;
+  let next = state;
+  for (const event of events) {
+    effects.push({ kind: 'hall', event });
+    if (event.kind === 'itemPlayed') effects.push({ kind: 'echoCue', index: stage.rule.items.indexOf(event.itemId), source: 'playback' });
+    if (event.kind === 'entered') effects.push({ kind: 'echoCue', index: stage.rule.items.indexOf(event.itemId), source: 'entry' });
+    if (event.kind === 'candlesLit') effects.push({ kind: 'candlesLit', count: event.count, total: event.total });
+    if (event.kind === 'roomWarmed') effects.push({ kind: 'roomWarmed', warmth: event.warmth });
+    next = { ...next, playback: hallPlaybackAfter(event, next.playback) };
+    next = helpStep(next, helpEventsOfHall(event, flagsOf(next)), effects);
+  }
+  return next;
+}
+
+/** The door in front of a gated travel opens (hall-level Req 1.5). The session refuses it under a flag or in another phase. */
+function openDoor(
+  state: GardenState,
+  input: { dtMs: number; motion: MotionLevel; suspension: Suspension },
+  effects: GardenEffect[],
+): GardenState {
+  const step = stepSession(state.session, { kind: 'doorOpened' }, input);
+  for (const effect of step.effects) effects.push({ kind: 'session', effect });
+  return { ...state, session: step.state };
 }
 
 /**
@@ -488,6 +667,14 @@ function activeIdsOf(state: GardenState): string[] {
     const presented = presentedTargetId(stage.rule);
     return presented === null ? [] : [presented];
   }
+  if (stage.kind === 'hall') {
+    // The echo objects and the replay target take selections only on the player's turn, and not while a held pointer
+    // has not left them (hall-level Req 4.5, 4.6).
+    const recall = stage.rule.recall;
+    if (recall === null || recall.phase !== 'yourTurn') return [];
+    return [...stage.rule.items, REPLAY_TARGET_ID].filter((id) => !state.hallGate.includes(id));
+  }
+  // A placeholder stage and the door target each have one target, selected once.
   return stage.rule.done ? [] : [stage.rule.targetId];
 }
 
@@ -504,11 +691,17 @@ function placedTargetOf(state: GardenState, id: string): { point: WorldPoint; in
     const point = placed.points[index];
     return point === undefined ? null : { point, index };
   }
-  if (stage.kind === 'placeholder') {
+  if (stage.kind === 'placeholder' || stage.kind === 'hall-door') {
     const point = placed.points[0];
     return id === stage.rule.targetId && point !== undefined ? { point, index: 0 } : null;
   }
-  if (stage.kind !== 'whisper') return null;
+  if (stage.kind === 'hall') {
+    const echo = stage.rule.items.indexOf(id);
+    const point = echo >= 0 ? stage.roles.echoes[echo] : id === REPLAY_TARGET_ID ? stage.roles.replay : undefined;
+    if (point === undefined) return null;
+    const index = placed.points.indexOf(point);
+    return index < 0 ? null : { point, index };
+  }
   const target = stage.targets.find((candidate) => candidate.id === id);
   if (target === undefined) return null;
   const index = placed.points.indexOf(target.point);
@@ -541,6 +734,8 @@ export function activeHitAreas(state: GardenState, frame: ProjectionFrame, head:
  */
 function activationOf(stage: ActiveStage, id: string): string {
   const base = `${id}@${stage.round}`;
+  // Each attempt of the Echo challenge is a new period: a selection counts once per attempt (hall-level design 2.5).
+  if (stage.kind === 'hall') return `${base}:${stage.rule.round}:${stage.rule.recall?.attempt ?? 0}`;
   if (stage.kind !== 'whisper' || stage.rule.path.phase !== 'waiting') return base;
   return `${base}:${stage.rule.attention.completed}:${stage.rule.attention.mistakes}`;
 }
@@ -587,17 +782,10 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
   let next: GardenState = { ...state, session: first.state };
   for (const effect of first.effects) effects.push({ kind: 'session', effect });
 
-  // The door stop has no target yet (hall-level task 2): the door opens as soon as the session is not suspended. Task 3
-  // replaces this with the door target of the hall.
-  if (next.session.phase === 'AT_DOOR' && !suspended) {
-    const opened = stepSession(next.session, { kind: 'doorOpened' }, sessionInput);
-    next = { ...next, session: opened.state };
-    for (const effect of opened.effects) effects.push({ kind: 'session', effect });
-  }
-
-  // Step 5: a stage that activated gets its rule, and its round is placed.
+  // Step 5: a stage that activated gets its rule, and its round is placed. The door stop places the door target.
   for (const effect of first.effects) {
     if (effect.kind === 'stageActivated') next = activate(env, next, effect.stage, frame, effects);
+    if (effect.kind === 'doorReached') next = placeDoor(env, next, effects);
   }
 
   // Steps 6 and 7: the dwell over the active targets. The interaction layer uses the head offset of this frame, which the
@@ -607,6 +795,11 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
   // The gate latches: once set on lighting a lantern, it stays on while the hand is still inside the shared circle, and it
   // clears when the hand has left. Then the next lantern activates and stays active (commit A).
   next = { ...next, lanternGate: next.lanternGate && lanternGateOf(next, frame.pointers, env.reach.frame, interaction) };
+  // The hall gate latches the same way: a target stays gated while its pointer is still inside it (hall-level Req 4.6).
+  if (next.hallGate.length > 0) {
+    const inside = hallInsideIds(next, frame.pointers, env.reach.frame, interaction);
+    next = { ...next, hallGate: next.hallGate.filter((id) => inside.includes(id)) };
+  }
   const dwell = stepDwell(next.dwell, { dt: frame.presenceDt, pointers: frame.pointers, hitAreas: activeHitAreas(next, env.reach.frame, interaction) });
   const activeIds = activeIdsOf(next);
   const dwellActive = activeIds.some((id) => dwellView(dwell.state, id).owner !== null);
@@ -650,6 +843,27 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
     }
     return { state: next, effects };
   }
+  if (stage.kind === 'hall-door') {
+    const step = stepDoor(stage.rule, selections);
+    next = { ...next, stage: { ...stage, rule: step.state } };
+    // The door opens the way into the hall. It does not complete the stage (hall-level Req 1.5).
+    if (step.opened) next = openDoor(next, sessionInput, effects);
+    return { state: next, effects };
+  }
+  if (stage.kind === 'hall') {
+    // No time and no help request reach the Echo challenge while a flag is set (Req 1.4).
+    const dt = suspended ? 0 : frame.sessionDt;
+    const helpRequested = !suspended && frame.helpRequested === true;
+    const step = stepHall(stage.rule, { selected: selections, help: helpRequested }, dt);
+    next = { ...next, stage: { ...stage, rule: step.state } };
+    next = hallStep(next, step.events, effects);
+    // The player's turn latches the targets that already hold a pointer, so a held hand does not select (Req 4.6).
+    if (step.events.some((event) => event.kind === 'yourTurn')) {
+      next = { ...next, hallGate: hallInsideIds(next, frame.pointers, env.reach.frame, interaction) };
+    }
+    if (step.completed) next = complete(next, stage.id, sessionInput, effects);
+    return { state: next, effects };
+  }
   const step = stepPlaceholder(stage.rule, selections);
   next = { ...next, stage: { ...stage, rule: step.state } };
   if (step.completed && !stage.rule.done) next = complete(next, stage.id, sessionInput, effects);
@@ -660,7 +874,8 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
 export function instructionKeyOf(state: GardenState): string | null {
   const stage = state.stage;
   if (stage === null) return null;
-  if (stage.kind === 'placeholder') return stage.copy;
+  if (stage.kind === 'placeholder' || stage.kind === 'hall-door') return stage.copy;
+  if (stage.kind === 'hall') return hallLineKey(stage.rule);
   if (stage.kind === 'whisper') return whisperLineKey(stage.rule);
   return lanternLineKey(stage.rule);
 }
@@ -668,8 +883,8 @@ export function instructionKeyOf(state: GardenState): string | null {
 /** One target as it is drawn: its id, its index in the placement, whether it is lit or active, and its screen circle (null when culled). */
 export interface DrawnTarget {
   readonly id: string;
-  /** The target's shape: a lantern, or a whisper shape (a blue drop, a gold leaf, or a path option). */
-  readonly shape: 'lantern' | WhisperShape;
+  /** The target's shape: a lantern, a whisper shape (a blue drop, a gold leaf, or a path option), or a hall shape. */
+  readonly shape: 'lantern' | WhisperShape | HallShape;
   readonly index: number;
   readonly lit: boolean;
   readonly active: boolean;
@@ -704,8 +919,35 @@ export function drawnTargetsOf(state: GardenState, frame: ProjectionFrame, head:
       };
     }).filter((target) => keep.has(target.index));
   }
-  if (stage.kind === 'placeholder') {
-    // The one target of a placeholder stage is a transparent marker, like a lantern (Req 9.1, 9.2).
+  if (stage.kind === 'hall') {
+    // The echo objects and the replay target are all drawn all the time. Only the player's turn makes them active.
+    const active = activeIdsOf(state);
+    const cue = hallCueOf(stage.rule);
+    // On the player's turn the items entered so far stay lit, so the progress of the repetition shows on the objects.
+    const recall = stage.rule.recall;
+    const entered = recall !== null && recall.phase === 'yourTurn' ? recall.sequence.slice(0, recall.entered) : [];
+    const ids = [...stage.rule.items, REPLAY_TARGET_ID];
+    return ids.flatMap((id): DrawnTarget[] => {
+      const found = placedTargetOf(state, id);
+      if (found === null) return [];
+      const screen = targetScreen(found.point, radius, view, frame, WORLD_TUNING);
+      const echo = stage.rule.items.indexOf(id);
+      return [
+        {
+          id,
+          shape: echo >= 0 ? 'echo' : 'replay',
+          index: echo >= 0 ? echo : stage.rule.items.length,
+          // The item whose cue is on in the playback is lit: its light shows with its note (Req 9.4). So are the items entered.
+          lit: cue === id || entered.includes(id),
+          active: active.includes(id),
+          centre: screen?.position ?? null,
+          radius: screen?.radius ?? 0,
+        },
+      ];
+    });
+  }
+  if (stage.kind === 'placeholder' || stage.kind === 'hall-door') {
+    // The one target of a placeholder stage, and the door target, is a transparent marker, like a lantern (Req 9.1, 9.2).
     const point = state.placed.points[0];
     if (point === undefined) return [];
     const screen = targetScreen(point, radius, view, frame, WORLD_TUNING);

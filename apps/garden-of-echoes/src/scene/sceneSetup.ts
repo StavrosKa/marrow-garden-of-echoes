@@ -8,6 +8,7 @@ import { ROUTE } from '../session/stageOrder';
 import { resolveLayerTable, TUNING as WORLD_TUNING, type LayerTableEntry, type Rect, type View } from 'world-view';
 import type { FrameData, ImageSpec, SceneLayerSpec, SceneTarget, ShapeSpec } from 'world-view/pixi';
 import type { GardenState } from '../session/stageDriver';
+import { REPLAY_TARGET_ID } from '../stages/whisper-hall/rules';
 import { lanternSceneKey, lanternSceneTargets } from '../stages/lantern-glade/scene';
 import { whisperSceneKey, whisperSceneTargets } from '../stages/whisper-glade/scene';
 import { colourNumber, theme, type ThemeToken } from '../ui/theme';
@@ -19,25 +20,43 @@ import { spriteSlot, type SpriteName } from './spriteSlot';
 /** The Scene Manager's targets of the stage in progress: the lanterns, or the Whisper Glade targets, or none. */
 export function sceneTargetsOf(state: GardenState): SceneTarget[] {
   if (state.stage?.kind === 'whisper') return whisperSceneTargets(state);
-  if (state.stage?.kind === 'placeholder') return placeholderSceneTargets(state);
+  if (state.stage?.kind === 'placeholder' || state.stage?.kind === 'hall-door') return placeholderSceneTargets(state);
+  if (state.stage?.kind === 'hall') return hallSceneTargets(state);
   return lanternSceneTargets(state);
 }
 
-/** The one visible disc of a placeholder stage (Req 9.1, 9.2), at its placed point. */
+/** The one visible disc of a placeholder stage (Req 9.1, 9.2) or of the hall door (hall-level Req 1.1), at its placed point. */
 function placeholderSceneTargets(state: GardenState): SceneTarget[] {
   const stage = state.stage;
   const placed = state.placed;
   const point = placed?.points[0];
-  if (stage === null || stage.kind !== 'placeholder' || placed === null || point === undefined) return [];
+  if (stage === null || (stage.kind !== 'placeholder' && stage.kind !== 'hall-door') || placed === null || point === undefined) return [];
   return [{ id: stage.rule.targetId, point, r: placed.snapshot.radius, colour: spriteSlot('lantern-unlit').drawable[0]?.colour ?? 0 }];
+}
+
+/**
+ * The three echo objects and the replay target as plain discs, at their placed points (hall-level Req 5.1). The hall scene
+ * of task 6 replaces them with the orbs, their shape marks and the candles.
+ */
+function hallSceneTargets(state: GardenState): SceneTarget[] {
+  const stage = state.stage;
+  const placed = state.placed;
+  if (stage === null || stage.kind !== 'hall' || placed === null) return [];
+  const colour = spriteSlot('lantern-unlit').drawable[0]?.colour ?? 0;
+  const lit = spriteSlot('lantern-lit').drawable[0]?.colour ?? colour;
+  return [
+    ...stage.rule.items.map((id, index): SceneTarget => ({ id, point: stage.roles.echoes[index] as SceneTarget['point'], r: placed.snapshot.radius, colour })),
+    { id: REPLAY_TARGET_ID, point: stage.roles.replay, r: placed.snapshot.radius, colour: lit },
+  ];
 }
 
 /** The key of the scene targets: the scene is updated only when this changes. */
 export function sceneKeyOf(state: GardenState): string {
   if (state.stage?.kind === 'whisper') return whisperSceneKey(state);
-  if (state.stage?.kind === 'placeholder') {
-    return `placeholder:${state.stage.rule.done ? 1 : 0}:${state.placed?.points.length ?? 0}:${state.placed?.snapshot.radius ?? 0}`;
+  if (state.stage?.kind === 'placeholder' || state.stage?.kind === 'hall-door') {
+    return `${state.stage.kind}:${state.stage.rule.done ? 1 : 0}:${state.placed?.points.length ?? 0}:${state.placed?.snapshot.radius ?? 0}`;
   }
+  if (state.stage?.kind === 'hall') return `hall:${state.placed?.points.length ?? 0}:${state.placed?.snapshot.radius ?? 0}`;
   return lanternSceneKey(state);
 }
 

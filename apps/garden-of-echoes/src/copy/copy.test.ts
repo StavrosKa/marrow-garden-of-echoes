@@ -12,14 +12,17 @@ import { TITLE_OF } from '../session/stageOrder';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STEERING = path.join(HERE, '..', '..', '..', '..', '.kiro', 'steering', 'accessibility-and-copy.md');
 const REQUIREMENTS = path.join(HERE, '..', '..', '..', '..', '.kiro', 'specs', 'garden-level', 'requirements.md');
+const HALL_REQUIREMENTS = path.join(HERE, '..', '..', '..', '..', '.kiro', 'specs', 'hall-level', 'requirements.md');
 const NEVER_USE = 'Never use:';
 // The word limit of an instruction (Req 21.7). It is a wording rule, not a tuning value.
 const MAX_INSTRUCTION_WORDS = 8;
 // The word limit of Requirement 14.2: every line is about eight words or fewer, one instruction at a time. This is the
 // named constant that the garden copy checks use; it is the approved exception to the no-literals rule.
 const COPY_MAX_WORDS = 8;
-// The rows of the Requirement 14 table (14.4): 34 keys. The garden copy must hold exactly these keys.
-const REQUIREMENT_14_ROWS = 34;
+// The Requirement 14 table of garden-level (14.4) has 34 keys. Hall-level removes hall.target and adds the five rows of its
+// Requirement 12 table, so the garden copy holds exactly these 38 keys.
+const REQUIREMENT_14_ROWS = 38;
+const REMOVED_BY_HALL_LEVEL = ['hall.target'];
 // Strings of gardenMarrowCopy: MarrowCopy has 50 string fields (design 2.11).
 const MARROW_COPY_STRINGS = 50;
 // The camera explanation may run longer (Req 14.2). camera.explanation in marrow/react is the same text.
@@ -96,11 +99,22 @@ function valueAt(root: unknown, dotted: string): unknown {
   );
 }
 
-/** The Requirement 14 table: each key of the draft table with its text, read from requirements.md (section 14 only). */
+/**
+ * The rows of the garden copy: the Requirement 14 table of garden-level without the keys that hall-level removed, and the
+ * Requirement 12 table of hall-level (hall-level 12.2). The garden-level spec itself is not changed.
+ */
 function requirement14Rows(): Map<string, string> {
-  const text = readFileSync(REQUIREMENTS, 'utf8');
-  const start = text.indexOf('### Requirement 14:');
-  const end = text.indexOf('### Requirement 15:');
+  const rows = tableRows(REQUIREMENTS, '### Requirement 14:', '### Requirement 15:');
+  for (const key of REMOVED_BY_HALL_LEVEL) rows.delete(key);
+  for (const [key, text] of tableRows(HALL_REQUIREMENTS, '### Requirement 12:', '### Requirement 13:')) rows.set(key, text);
+  return rows;
+}
+
+/** The key rows of a requirements table between two headings of one requirements.md: `| \`key\` | text |`. */
+function tableRows(file: string, from: string, to: string): Map<string, string> {
+  const text = readFileSync(file, 'utf8');
+  const start = text.indexOf(from);
+  const end = text.indexOf(to);
   const rows = new Map<string, string>();
   for (const line of text.slice(start, end).split('\n')) {
     const match = /^\| `([^`]+)` \| (.+?) \|\s*$/.exec(line.trim());
@@ -181,6 +195,11 @@ describe('garden copy (garden-level 4.3)', () => {
     for (const [key, text] of rows) {
       expect(valueAt(GARDEN_COPY, key), key).toBe(text);
     }
+  });
+
+  it('12.3: hall.target is gone, and the door and hall lines are there', () => {
+    expect(hasCopyKey('hall.target')).toBe(false);
+    for (const key of ['hall.door', 'hall.watch', 'hall.yourTurn', 'hall.replay', 'hall.mistake']) expect(hasCopyKey(key), key).toBe(true);
   });
 
   it('every title of TITLE_OF has a title key', () => {

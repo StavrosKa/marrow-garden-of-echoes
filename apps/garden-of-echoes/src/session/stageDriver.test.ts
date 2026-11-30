@@ -23,6 +23,7 @@ import { loadWhisperGlade } from '../stages/whisper-glade/content';
 import whisperGladeJson from '../stages/whisper-glade/content.json';
 import { loadWhisperHall } from '../stages/whisper-hall/content';
 import whisperHallJson from '../stages/whisper-hall/content.json';
+import { DOOR_TARGET_ID, REPLAY_TARGET_ID } from '../stages/whisper-hall/rules';
 import { loadBloom } from '../stages/bloom/content';
 import bloomJson from '../stages/bloom/content.json';
 import {
@@ -33,6 +34,7 @@ import {
   placeholderPointOf,
   drawnTargetsOf,
   helpEventsOf,
+  helpEventsOfHall,
   instructionKeyOf,
   playbackAfter,
   stepGarden,
@@ -50,10 +52,8 @@ const env: GardenEnv = {
   content: {
     lantern: loadLanternGlade(lanternJson),
     whisper: loadWhisperGlade(whisperGladeJson),
-    placeholders: {
-      'whisper-hall': loadWhisperHall(whisperHallJson),
-      bloom: loadBloom(bloomJson),
-    },
+    hall: loadWhisperHall(whisperHallJson),
+    placeholders: { bloom: loadBloom(bloomJson) },
   },
   reach: { grids: reach.grids, activeWrists: SIMULATED_WRISTS, mapping: reach.mapping, frame: { aspect: ASPECT, sceneScale: 1 } },
 };
@@ -243,36 +243,12 @@ describe('the garden session on Lantern Glade', () => {
   });
 });
 
-/**
- * A placeholder stage in play, started by the ?start shortcut. The hall starts in front of its door, and the driver opens
- * the door at once (hall-level task 2), so the frames run until the door travel has arrived and the stage is active.
- */
-function placeholderInPlay(stage: 'whisper-hall' | 'bloom'): GardenState {
-  let state = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage } })).state;
-  for (let i = 0; i < 1000 && state.stage === null; i++) state = stepGarden(env, state, frame()).state;
-  return state;
-}
+describe('the placeholder stages (requirements 9.2)', () => {
+  /** Bloom, the one placeholder stage left, started by the ?start shortcut. */
+  const placeholderInPlay = (stage: 'bloom'): GardenState =>
+    stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage } })).state;
 
-describe('the placeholder stages (requirements 9.1, 9.2)', () => {
-  it('hall-level 1: the hall starts in front of its door and the door opens, then the hall stage is placed', () => {
-    const started = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage: 'whisper-hall' } }));
-    const doors = started.effects.flatMap((effect) => (effect.kind === 'session' ? [effect.effect.kind] : []));
-    expect(doors).toEqual(['doorReached', 'travelStarted', 'titleShown']);
-    expect(started.state.session.phase).toBe('TRAVELLING');
-    expect(started.state.stage).toBeNull();
-    expect(placeholderInPlay('whisper-hall').session.phase).toBe('PLAYING');
-  });
-
-  it('hall-level 1: a pause keeps the door shut until the game resumes', () => {
-    let state = stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage: 'whisper-hall' }, suspension: PAUSED })).state;
-    expect(state.session.phase).toBe('AT_DOOR');
-    for (let i = 0; i < 5; i++) state = stepGarden(env, state, frame({ suspension: PAUSED })).state;
-    expect(state.session.phase).toBe('AT_DOOR');
-    state = stepGarden(env, state, frame()).state;
-    expect(state.session.phase).toBe('TRAVELLING');
-  });
-
-  it.each(['whisper-hall', 'bloom'] as const)(
+  it.each(['bloom'] as const)(
     '%s: its one target is placed through placeRound, has one hit area and one drawn marker',
     (stage) => {
       const state = placeholderInPlay(stage);
@@ -282,7 +258,7 @@ describe('the placeholder stages (requirements 9.1, 9.2)', () => {
     },
   );
 
-  it.each(['whisper-hall', 'bloom'] as const)(
+  it.each(['bloom'] as const)(
     '%s: a dwell on the target completes the stage, and stageCompleted is not sent before the dwell',
     (stage) => {
       let state = placeholderInPlay(stage);
@@ -634,10 +610,13 @@ describe('every authored slot is on screen at its activation travel (requirement
     expectRoundOnScreen('path round', paths, forestLayer, arrival);
   });
 
-  it('17 Whisper Hall: its one slot places at the door arrival, on its own layer', () => {
-    const slot = env.content.placeholders['whisper-hall'].target.slots[0];
-    if (slot === undefined) throw new Error('the hall has no slot');
-    expectRoundOnScreen('hall round', [placeholderPointOf(slot)], placeholderLayerOf(slot), segments.doorHall.to);
+  it('17 Whisper Hall: the door slot places at the journey B arrival, and the echo slots at the door arrival, each on its own layer', () => {
+    const door = env.content.hall.door.slot;
+    expectRoundOnScreen('hall door', [placeholderPointOf(door)], placeholderLayerOf(door), segments.journeyB.to);
+    const echoes = env.content.hall.echoes.slots;
+    const first = echoes[0];
+    if (first === undefined) throw new Error('the hall has no echo slot');
+    expectRoundOnScreen('hall echoes', echoes.slice(0, 4).map(placeholderPointOf), placeholderLayerOf(first), segments.doorHall.to);
   });
 
   it('18 Bloom: its one slot places at the garden door arrival, on its own layer', () => {
@@ -756,6 +735,213 @@ describe('the head view in simulated input (garden-level 11.7; marrow requiremen
     });
     expect(ramp[ramp.length - 1]).toBe(live.x);
     expect(state.view.live).toEqual(live);
+  });
+});
+
+/** The pointer that dwells on the centre of a drawn target, or none when the target is not drawn. */
+function pointerOnTarget(state: GardenState, id: string): PointerInput[] {
+  const target = drawnTargetsOf(state, env.reach.frame, state.view.interaction).find((candidate) => candidate.id === id);
+  return target?.centre == null ? [] : [{ wrist: 'right', valid: true, pos: target.centre }];
+}
+
+/**
+ * A hand at rest, outside every target. A target that has been selected releases its latch only when a valid pointer stands outside
+ * it (Req 17.12), so a player who enters an item again later has to lower the hand in between, as the simulator does.
+ */
+const REST_POINTER: PointerInput = { wrist: 'right', valid: true, pos: { x: 0, y: 0 } };
+
+/** The hall door, started by the ?start shortcut: the session waits in front of it, with the door target placed. */
+function atHallDoor(): GardenState {
+  return stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage: 'whisper-hall' } })).state;
+}
+
+/** The state after the door has been opened by a dwell and the door travel has arrived: the Echo challenge is active. */
+function hallInPlay(): GardenState {
+  let state = atHallDoor();
+  for (let i = 0; i < 4000 && state.stage?.kind !== 'hall'; i++) state = stepGarden(env, state, frame({ pointers: pointerOnActive(state) })).state;
+  return state;
+}
+
+/** The hall stage of a state. A state with no hall stage is a bad fixture, so it throws. */
+function hallOf(state: GardenState) {
+  if (state.stage?.kind !== 'hall') throw new Error('the hall is not active');
+  return state.stage;
+}
+
+/** Frames with the hand at rest until the player's turn opens. */
+function toYourTurn(state: GardenState): GardenState {
+  let current = state;
+  for (let i = 0; i < 4000 && hallOf(current).rule.recall?.phase !== 'yourTurn'; i++) current = stepGarden(env, current, frame({ pointers: [REST_POINTER] })).state;
+  return current;
+}
+
+describe('the hall door (hall-level requirement 1)', () => {
+  it('1.1 1.2: the session stops in front of the door, with one door target placed through placeRound and the door line shown', () => {
+    const state = atHallDoor();
+    expect(state.session.phase).toBe('AT_DOOR');
+    expect(state.stage?.kind).toBe('hall-door');
+    expect(state.placed?.points).toHaveLength(1);
+    expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId)).toEqual([DOOR_TARGET_ID]);
+    expect(drawnTargetsOf(state, env.reach.frame).map((target) => target.id)).toEqual([DOOR_TARGET_ID]);
+    expect(instructionKeyOf(state)).toBe('hall.door');
+  });
+
+  it('1.5: a dwell on the door target opens the door and shows the title, and the stage is not completed', () => {
+    let state = atHallDoor();
+    const effects: GardenEffect[] = [];
+    for (let i = 0; i < 400 && state.session.phase === 'AT_DOOR'; i++) {
+      const step = stepGarden(env, state, frame({ pointers: pointerOnActive(state) }));
+      effects.push(...step.effects);
+      state = step.state;
+    }
+    expect(state.session.phase).toBe('TRAVELLING');
+    expect(state.session.done).toEqual([]);
+    expect(rewardsIn(effects)).toBe(0);
+    const sessionKinds = effects.flatMap((effect) => (effect.kind === 'session' ? [effect.effect.kind] : []));
+    expect(sessionKinds).toEqual(['travelStarted', 'titleShown']);
+    expect(activeHitAreas(state, env.reach.frame)).toEqual([]);
+  });
+
+  it('1.5: a pointer away from the door does not open it, and a pause freezes the dwell', () => {
+    let state = atHallDoor();
+    const away = { wrist: 'right', valid: true, pos: { x: 0, y: 0 } } as const;
+    for (let i = 0; i < 200; i++) state = stepGarden(env, state, frame({ pointers: [away] })).state;
+    expect(state.session.phase).toBe('AT_DOOR');
+    for (let i = 0; i < 200; i++) state = stepGarden(env, state, frame({ pointers: pointerOnActive(state), suspension: PAUSED })).state;
+    expect(state.session.phase).toBe('AT_DOOR');
+    expect(state.stage?.kind === 'hall-door' && state.stage.rule.done).toBe(false);
+  });
+});
+
+describe('the Echo challenge in the driver (hall-level requirements 4 to 8)', () => {
+  it('5.1 5.4: the three echo objects and the replay target are placed together at the door arrival, as four distinct points', () => {
+    const state = hallInPlay();
+    const stage = hallOf(state);
+    expect(state.session.phase).toBe('PLAYING');
+    expect(state.placed?.kind).toBe('simultaneous');
+    expect(state.placed?.points).toHaveLength(4);
+    const points = [...stage.roles.echoes, stage.roles.replay];
+    expect(new Set(points).size).toBe(4);
+    for (const point of points) expect(state.placed?.points).toContain(point);
+    expect(stage.roles.echoes).toHaveLength(3);
+    const ids = drawnTargetsOf(state, env.reach.frame).map((target) => target.id);
+    expect(ids).toEqual([...stage.rule.items, REPLAY_TARGET_ID]);
+  });
+
+  it('4.5 6.3: during the playback no target is active and the line is "Watch"; when the turn opens all four are, and the line is "Your turn"', () => {
+    let state = hallInPlay();
+    for (let i = 0; i < 3; i++) state = stepGarden(env, state, frame()).state;
+    expect(hallOf(state).rule.recall?.phase).not.toBe('yourTurn');
+    expect(activeHitAreas(state, env.reach.frame)).toEqual([]);
+    expect(instructionKeyOf(state)).toBe('hall.watch');
+    state = toYourTurn(state);
+    expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId).sort()).toEqual([...hallOf(state).rule.items, REPLAY_TARGET_ID].sort());
+    expect(instructionKeyOf(state)).toBe('hall.yourTurn');
+  });
+
+  it('5.4: the four points are the same objects through the whole stage, whatever the head does', () => {
+    let state = hallInPlay();
+    const before = hallOf(state).roles;
+    const placed = state.placed;
+    for (let i = 0; i < 300; i++) {
+      const head = { x: Math.sin(i / 7) * 0.02, y: Math.cos(i / 5) * 0.01 };
+      state = stepGarden(env, state, frame({ head, pointers: [] })).state;
+      if (state.stage?.kind !== 'hall') break;
+      expect(hallOf(state).roles).toBe(before);
+      expect(state.placed).toBe(placed);
+    }
+  });
+
+  /** Dwells on the item the sequence expects, once per entry, until the round changes. */
+  function enterRound(state: GardenState, effects: GardenEffect[]): GardenState {
+    let current = toYourTurn(state);
+    // One frame with the hand at rest after the targets are supplied: a target that was selected before keeps its latch until
+    // a valid pointer has been seen outside it while it is supplied (marrow Req 17.12), as a hand that comes down would give.
+    current = stepGarden(env, current, frame({ pointers: [REST_POINTER] })).state;
+    const round = hallOf(current).rule.round;
+    for (let i = 0; i < 4000 && hallOf(current).rule.round === round && hallOf(current).rule.recall !== null; i++) {
+      const recall = hallOf(current).rule.recall;
+      const expected = recall?.phase === 'yourTurn' ? recall.sequence[recall.entered] : undefined;
+      const step = stepGarden(env, current, frame({ pointers: expected === undefined ? [REST_POINTER] : pointerOnTarget(current, expected) }));
+      effects.push(...step.effects);
+      current = step.state;
+    }
+    return current;
+  }
+
+  it('6.1 6.6 8.1: two rounds light three candles each, and the stage completes once, into one reward', () => {
+    let state = hallInPlay();
+    const effects: GardenEffect[] = [];
+    state = enterRound(state, effects);
+    const lit = (list: GardenEffect[]) => list.flatMap((effect) => (effect.kind === 'candlesLit' ? [effect.total] : []));
+    expect(lit(effects)).toEqual([3]);
+    expect(rewardsIn(effects)).toBe(0);
+    for (let i = 0; i < 4000 && hallOf(state).rule.recall === null; i++) {
+      const step = stepGarden(env, state, frame({ pointers: [REST_POINTER] }));
+      effects.push(...step.effects);
+      state = step.state;
+    }
+    state = enterRound(state, effects);
+    for (let i = 0; i < 400 && rewardsIn(effects) === 0; i++) {
+      const step = stepGarden(env, state, frame());
+      effects.push(...step.effects);
+      state = step.state;
+    }
+    expect(lit(effects)).toEqual([3, 6]);
+    expect(rewardsIn(effects)).toBe(1);
+    expect(state.session.done).toContain('whisper-hall');
+  });
+
+  it('4.6: a pointer that rests inside an echo object when the turn opens does not select it until it has left', () => {
+    let state = hallInPlay();
+    const parked = hallOf(state).rule.items[0] ?? '';
+    for (let i = 0; i < 4000 && hallOf(state).rule.recall?.phase !== 'yourTurn'; i++) {
+      state = stepGarden(env, state, frame({ pointers: pointerOnTarget(state, parked) })).state;
+    }
+    expect(state.hallGate).toContain(parked);
+    expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId)).not.toContain(parked);
+    // The pointer stays: the target stays gated, and no selection comes from it.
+    for (let i = 0; i < 100; i++) state = stepGarden(env, state, frame({ pointers: pointerOnTarget(state, parked) })).state;
+    expect(state.hallGate).toContain(parked);
+    expect(hallOf(state).rule.recall?.entered).toBe(0);
+    // The pointer leaves: the gate clears and the target is active again.
+    state = stepGarden(env, state, frame({ pointers: [] })).state;
+    expect(state.hallGate).toEqual([]);
+    expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId)).toContain(parked);
+  });
+
+  it('1.4 5.5: a pause stops the playback and a request for help, and the placement is not read again', () => {
+    const state = hallInPlay();
+    const before = hallOf(state).rule;
+    const paused = stepGarden(env, state, frame({ suspension: PAUSED, helpRequested: true }));
+    expect(hallOf(paused.state).rule).toEqual(before);
+    expect(paused.state.placed).toBe(state.placed);
+  });
+
+  it('7.5: "continue with help" in the turn runs a help step and the help policy hears it', () => {
+    const state = toYourTurn(hallInPlay());
+    const step = stepGarden(env, state, frame({ helpRequested: true }));
+    const events = step.effects.flatMap((effect) => (effect.kind === 'hall' ? [effect.event.kind] : []));
+    expect(events).toEqual(['helpStep', 'playbackStarted']);
+    expect(step.state.playback).toBe(true);
+  });
+});
+
+describe('the help events of the Echo challenge (hall-level design 2.5)', () => {
+  const flags = { dwellActive: false, playbackActive: false };
+
+  it('a round start carries its length, a wrong item is a cognitive difficulty and a correct one is a step', () => {
+    expect(helpEventsOfHall({ kind: 'roundStarted', round: 1, sequence: ['a', 'b', 'c'] }, flags)).toEqual([{ kind: 'roundStarted', steps: 3, ...flags }]);
+    expect(helpEventsOfHall({ kind: 'mistake', expected: 'a', chosen: 'b', count: 1, offerHelp: false }, flags)).toEqual([
+      { kind: 'difficulty', axis: 'cognitive', ...flags },
+    ]);
+    expect(helpEventsOfHall({ kind: 'entered', index: 0, itemId: 'a' }, flags)).toEqual([{ kind: 'stepCompleted', ...flags }]);
+  });
+
+  it('a help step is "continue with help", and a completed round ends the round', () => {
+    expect(helpEventsOfHall({ kind: 'helpStep', how: 'revealed', given: 1, length: 2 }, flags).map((event) => event.kind)).toEqual(['continueWithHelp']);
+    expect(helpEventsOfHall({ kind: 'roundCompleted', byHelp: true }, flags).map((event) => event.kind)).toEqual(['roundEnded']);
+    expect(helpEventsOfHall({ kind: 'yourTurn', attempt: 1 }, flags)).toEqual([]);
   });
 });
 

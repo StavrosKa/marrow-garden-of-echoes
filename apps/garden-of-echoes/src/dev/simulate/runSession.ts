@@ -21,6 +21,7 @@ import {
   stepTracking,
   TUNING,
   type CalibrationInput,
+  type HitArea,
   type Landmark,
   type PointerInput,
   type PoseFrame,
@@ -146,10 +147,8 @@ function environment(): GardenEnv {
     content: {
       lantern: loadLanternGlade(lanternJson),
       whisper: loadWhisperGlade(whisperGladeJson),
-      placeholders: {
-        'whisper-hall': loadWhisperHall(whisperHallJson),
-        bloom: loadBloom(bloomJson),
-      },
+      hall: loadWhisperHall(whisperHallJson),
+      placeholders: { bloom: loadBloom(bloomJson) },
     },
     reach: {
       grids: reach.grids,
@@ -181,14 +180,26 @@ function interactionPoint(slot: { readonly x: number; readonly y: number }): Wor
   return { x: slot.x, y: slot.y, depth: INTERACTION_LAYER.depth, anchor: INTERACTION_LAYER.anchor, factor: WORLD_TUNING.interactionFactor };
 }
 
-/** The layer of a round's targets: a placeholder's own layer (its slot's depth and anchor), else the forest's interaction layer. */
+/**
+ * The layer of a round's targets: a placeholder's own layer (its slot's depth and anchor), the layer of the hall door slot or of
+ * the echo slots, else the forest's interaction layer.
+ */
 function layerOf(env: GardenEnv, stage: NonNullable<GardenState['stage']>): LayerRef {
+  if (stage.kind === 'hall-door') return placeholderLayerOf(env.content.hall.door.slot);
+  if (stage.kind === 'hall') return placeholderLayerOf(hallFirstSlot(env));
   if (stage.kind !== 'placeholder') return INTERACTION_LAYER_REF;
   return placeholderLayerOf(placeholderSlotOf(env, stage.id));
 }
 
+/** The first echo slot of the hall, which gives the layer of every echo slot. */
+function hallFirstSlot(env: GardenEnv): SlotSpec {
+  const slot = env.content.hall.echoes.slots[0];
+  if (slot === undefined) throw new Error('whisper-hall: no echo slot');
+  return slot;
+}
+
 /** The first slot of a placeholder stage, the one its target is placed at (see stageDriver). */
-function placeholderSlotOf(env: GardenEnv, id: 'whisper-hall' | 'bloom'): SlotSpec {
+function placeholderSlotOf(env: GardenEnv, id: 'bloom'): SlotSpec {
   const slot = env.content.placeholders[id].target.slots[0];
   if (slot === undefined) throw new Error(`${id}: no slot`);
   return slot;
@@ -203,6 +214,10 @@ function candidatesOf(
   const layer = layerOf(env, stage);
   if (stage.kind === 'lantern') return { points: env.content.lantern.slots.map(interactionPoint), n: LANTERN_COUNT, layer };
   if (stage.kind === 'placeholder') return { points: [placeholderPointOf(placeholderSlotOf(env, stage.id))], n: 1, layer };
+  if (stage.kind === 'hall-door') return { points: [placeholderPointOf(env.content.hall.door.slot)], n: 1, layer };
+  if (stage.kind === 'hall') {
+    return { points: env.content.hall.echoes.slots.map(placeholderPointOf), n: env.content.hall.echoes.objects.length + 1, layer };
+  }
   if (stage.kind === 'whisper') {
     const whisper = env.content.whisper;
     const slots = stage.rule.path.phase === 'waiting' ? whisper.spiritSlots : [whisper.pathSlots.fireflies, whisper.pathSlots.candles];
@@ -230,6 +245,18 @@ function bandRuleHolds(placed: PlacedRound, candidates: { points: readonly World
   const outOfBand = slots.filter((slot) => !inRestingBand(slot, r, env.reach.mapping, bandY));
   const alone = placeTargets({ slots: outOfBand, n: candidates.n, r, m }, env.reach.grids, env.reach.mapping, TUNING);
   return alone.kind !== 'simultaneous';
+}
+
+/**
+ * The target the player aims at: in the Echo challenge, the item the sequence expects next (task 5 adds the wrong answers of
+ * the profiles), and otherwise the first active target.
+ */
+function aimAt(stage: GardenState['stage'], areas: readonly HitArea[]): HitArea | undefined {
+  if (stage !== null && stage.kind === 'hall' && stage.rule.recall !== null) {
+    const expected = stage.rule.recall.sequence[stage.rule.recall.entered];
+    return areas.find((candidate) => candidate.targetId === expected) ?? areas[0];
+  }
+  return areas[0];
 }
 
 /** The answer of the player to the presentation in progress: its key, and whether it dwells on the spirit. */
@@ -315,6 +342,9 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
   let probed = false;
   let holdProbed = false;
   let attempt: Attempt | null = null;
+  // The turn of the Echo challenge that the hand was last lifted for (a target keeps its latch until a valid pointer is seen
+  // outside it while it is supplied, marrow Req 17.12).
+  let hallTurnKey = '';
   let liftFrames = 0;
   // One counter per stage and kind of transition: "activated" and "rewarded" (a completion accepted).
   const transitions = new Map<string, number>();
@@ -326,8 +356,8 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
     if (budget.steps >= maxSteps) return finish(false, log.violations);
     budget.steps++;
     const areas = activeHitAreas(garden, env.reach.frame);
-    const area = areas[0];
     const stage = garden.stage;
+    const area = aimAt(stage, areas);
 
     // The player's answer. A presentation of Whisper Glade is answered once per attempt: a new draw after each mistake.
     // The hand lifts for one frame at the start of each attempt, to the resting place outside every target. A latch on a
@@ -345,6 +375,13 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
           liftFrames = 1;
         }
         wantsDwell = attempt.dwell;
+      }
+    }
+    if (stage !== null && stage.kind === 'hall' && stage.rule.recall !== null && stage.rule.recall.phase === 'yourTurn') {
+      const turnKey = `${stage.rule.round}:${stage.rule.recall.attempt}`;
+      if (turnKey !== hallTurnKey) {
+        hallTurnKey = turnKey;
+        liftFrames = 1;
       }
     }
     const lifted = liftFrames > 0;

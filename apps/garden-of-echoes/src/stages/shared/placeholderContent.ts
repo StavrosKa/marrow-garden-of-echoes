@@ -1,4 +1,4 @@
-// Placeholder content for a one-target stage (design 4.1, 4.2; task 3.5). Whisper Hall and Bloom keep this shape.
+// Placeholder content for a one-target stage (design 4.1, 4.2; task 3.5). Bloom keeps this shape (hall-level replaced the content of Whisper Hall).
 // Lantern Glade and Whisper Glade use it until tasks 6 and 8 replace their content. Content holds ids, positions and
 // counts, and each line is a copy key. The validator checks that the key exists in GARDEN_COPY (design 4.2).
 import { hasCopyKey } from '../../copy/garden';
@@ -87,7 +87,7 @@ export function validatePlaceholder(json: unknown, id: StageId): ContentResult<P
     }
     const rawCopy = target.copy;
     if (typeof rawCopy !== 'string' || !hasCopyKey(rawCopy)) {
-      issues.push({ path: 'target.copy', message: `target.copy = ${String(rawCopy)} must be a key of GARDEN_COPY, such as hall.target` });
+      issues.push({ path: 'target.copy', message: `target.copy = ${String(rawCopy)} must be a key of GARDEN_COPY, such as bloom.target` });
     } else {
       copy = rawCopy;
     }

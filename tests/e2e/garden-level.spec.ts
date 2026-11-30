@@ -44,6 +44,8 @@ interface Snapshot {
   readonly stage: string;
   readonly instruction: string;
   readonly markers: readonly Marker[];
+  /** The ids of the targets that show as lit now: in the hall, the cue of the playback and the items entered so far. */
+  readonly lit: readonly string[];
   readonly endCard: boolean;
   readonly paused: boolean;
   readonly play: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
@@ -89,8 +91,10 @@ async function snapshot(page: Page): Promise<Snapshot> {
       const r = el.getBoundingClientRect();
       return { id: el.dataset.target ?? '', shape: el.dataset.shape ?? '', x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height };
     });
+    const lit = [...document.querySelectorAll<HTMLElement>('[data-target][data-lit="yes"]')].map((el) => el.dataset.target ?? '');
     const box = play?.getBoundingClientRect();
     return {
+      lit,
       stage: main?.getAttribute('data-stage') ?? '',
       instruction: document.querySelector('.garden-instruction')?.textContent ?? '',
       markers,
@@ -105,7 +109,13 @@ async function snapshot(page: Page): Promise<Snapshot> {
  * The target to hold now, or null. A lantern, a path option, and the Hall and Bloom targets are held at once. A whisper
  * spirit is held only in a select presentation, and only the spirit that the line names: a blue drop or a gold leaf.
  */
-function aimOf(snap: Snapshot): Marker | null {
+function aimOf(snap: Snapshot, cues: readonly string[]): Marker | null {
+  // The Echo challenge: repeat the sequence that the playback showed, the first item that is not lit yet (hall-level).
+  const echoes = snap.markers.filter((marker) => marker.shape === 'echo');
+  if (echoes.length > 0) {
+    const next = cues.find((id) => !snap.lit.includes(id));
+    return echoes.find((marker) => marker.id === next) ?? null;
+  }
   const selecting = snap.instruction.includes('Reach for');
   const wanted = snap.instruction.includes('blue drop') ? 'drop' : 'leaf';
   for (const marker of snap.markers) {
@@ -136,6 +146,9 @@ async function playToEndCard(page: Page): Promise<string[]> {
   const seen: string[] = [];
   const deadline = Date.now() + ROUTE_LOOP_BUDGET_MS;
   let last: Snapshot | null = null;
+  // The items of the playback in the order they lit, as a player watches them, and whether the last pass was a playback.
+  let cues: string[] = [];
+  let watching = false;
   for (;;) {
     const snap = await snapshot(page);
     last = snap;
@@ -145,7 +158,11 @@ async function playToEndCard(page: Page): Promise<string[]> {
     if (Date.now() > deadline) {
       throw new Error(`no end card within ${ROUTE_LOOP_BUDGET_MS} ms; stages ${seen.join(' > ')}; last ${JSON.stringify(last)}`);
     }
-    const aim = aimOf(snap) ?? parkOf(snap);
+    const playback = snap.instruction === GARDEN_COPY.hall.watch || snap.instruction === GARDEN_COPY.hall.mistake;
+    if (playback && !watching) cues = [];
+    if (playback) for (const id of snap.lit) if (cues[cues.length - 1] !== id && !cues.includes(id)) cues.push(id);
+    watching = playback;
+    const aim = aimOf(snap, cues) ?? parkOf(snap);
     if (aim !== null) await page.mouse.move(aim.x, aim.y);
     await page.waitForTimeout(AIM_INTERVAL_MS);
   }
