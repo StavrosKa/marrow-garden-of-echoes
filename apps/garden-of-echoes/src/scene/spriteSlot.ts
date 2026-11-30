@@ -24,6 +24,18 @@ export const SPRITE_NAMES = [
   'forest-fartrees-b',
   'glade2-trunk-left',
   'glade2-trunk-right',
+  'echo-orb',
+  'echo-swirl',
+  'candle-unlit',
+  'candle-lit',
+  'hall-wall',
+  'hall-columns',
+  'hall-furniture',
+  'hall-arch',
+  'hall-drape-left',
+  'hall-drape-right',
+  'hall-backdoor-frame',
+  'hall-backdoor-leaf',
 ] as const;
 
 export type SpriteName = (typeof SPRITE_NAMES)[number];
@@ -54,6 +66,18 @@ const COLOUR: Readonly<Record<SpriteName, ThemeToken>> = {
   'forest-fartrees-b': 'grey2',
   'glade2-trunk-left': 'grey1',
   'glade2-trunk-right': 'grey1',
+  'echo-orb': 'grey6',
+  'echo-swirl': 'grey5',
+  'candle-unlit': 'grey6',
+  'candle-lit': 'lanternWarm',
+  'hall-wall': 'grey2',
+  'hall-columns': 'grey3',
+  'hall-furniture': 'grey1',
+  'hall-arch': 'grey1',
+  'hall-drape-left': 'grey1',
+  'hall-drape-right': 'grey1',
+  'hall-backdoor-frame': 'grey4',
+  'hall-backdoor-leaf': 'grey2',
 };
 
 /** The shape of each placeholder: a lantern is a rounded body, and a door is a plain frame. */
@@ -74,6 +98,18 @@ const KIND: Readonly<Record<SpriteName, ShapeSpec['kind']>> = {
   'forest-fartrees-b': 'roundRect',
   'glade2-trunk-left': 'rect',
   'glade2-trunk-right': 'rect',
+  'echo-orb': 'ellipse',
+  'echo-swirl': 'ellipse',
+  'candle-unlit': 'roundRect',
+  'candle-lit': 'roundRect',
+  'hall-wall': 'rect',
+  'hall-columns': 'rect',
+  'hall-furniture': 'roundRect',
+  'hall-arch': 'rect',
+  'hall-drape-left': 'rect',
+  'hall-drape-right': 'rect',
+  'hall-backdoor-frame': 'roundRect',
+  'hall-backdoor-leaf': 'roundRect',
 };
 
 /**

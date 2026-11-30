@@ -36,6 +36,8 @@ import { loadSegments } from '../journeys/journeys';
 import segmentsJson from '../journeys/segments.json';
 import { APP_SESSION_TUNING, headScaleOf } from '../session/tuning';
 import { HALL_TUNING } from '../stages/whisper-hall/tuning';
+import { createLighting, withCandlesLit, withRoomWarmed, type HallLighting } from '../stages/whisper-hall/lighting';
+import { hallDecorOf } from './hallDecor';
 import { loadLanternGlade } from '../stages/lantern-glade/content';
 import lanternJson from '../stages/lantern-glade/content.json';
 import { loadWhisperGlade } from '../stages/whisper-glade/content';
@@ -107,6 +109,14 @@ const CENTRED = 'translate(-50%, -50%)';
  * visible shape, so its shape and not only its colour tells the targets apart: a blue drop, a gold leaf, the fireflies (a
  * round glow) and the candles (a tall block). Colours come from the theme.
  */
+/**
+ * The scale of the head offsets in a stage: the motion level's scale, and inside the hall the 0.6 of steering 8 as well, because
+ * the walls are close (hall-level Req 3.2).
+ */
+export function stageHeadScale(motion: MotionLevel, stage: GardenState['stage']): number {
+  return headScaleOf(motion) * (stage?.kind === 'hall' ? HALL_TUNING.hallHeadScale : 1);
+}
+
 export function markerStyleOf(shape: DrawnTarget['shape']): CSSProperties {
   switch (shape) {
     case 'lantern':
@@ -119,10 +129,11 @@ export function markerStyleOf(shape: DrawnTarget['shape']): CSSProperties {
       return { background: theme.lanternGlow, borderRadius: '50%' };
     case 'candles':
       return { background: theme.grey7, borderRadius: '0.15em' };
+    // The echo objects and the replay target are drawn by the scene (a disc) and by the hall decoration (the shape mark and the
+    // glow), so their marker only holds the place for the tests and the keyboard (hall-level Req 9.3).
     case 'echo':
-      return { background: theme.grey6, borderRadius: '50%', boxShadow: `0 0 0 0.15em ${theme.lanternGlow}` };
     case 'replay':
-      return { background: theme.lanternWarm, borderRadius: '0.15em' };
+      return { opacity: 0 };
   }
 }
 
@@ -329,6 +340,9 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   const cameraRef = useRef<CameraPlay | null>(props.camera ?? null);
   cameraRef.current = props.camera ?? null;
   const layerRef = useRef<HTMLDivElement>(null);
+  // The decoration of the hall, painted into this layer in both modes (hall-level design 2.9), and the light it follows.
+  const decorRef = useRef<HTMLDivElement>(null);
+  const lightingRef = useRef<HallLighting>(createLighting(0));
   // The tracking overlay shows while the camera's hold has shown it (Req 18.4, 23.7). It is state, so it changes rarely.
   const [trackingLost, setTrackingLost] = useState(false);
   const audioRef = useRef<GardenAudio | null>(null);
@@ -366,6 +380,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     let sceneKey = '';
     // The session time of this play: the flicker of the lit lanterns runs on it (Req 17.2).
     sessionClockRef.current = 0;
+    lightingRef.current = createLighting(env.content.hall.candles.slots.length);
     // The colour reveal of this play (art-and-theme Req 4.4). It only grows, and Whisper Glade keeps it.
     let reveal = 0;
     // The head view of the simulated pointer (marrow's head view, Req 6.7). It is reset with each play.
@@ -431,7 +446,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         pointers,
         helpRequested,
         // Inside the hall the walls are close, so the head offsets are smaller still (hall-level Req 3.2, steering 8).
-        head: scaledHead(headStep.offset, headScaleOf(motion) * (current.stage?.kind === 'hall' ? HALL_TUNING.hallHeadScale : 1)),
+        head: scaledHead(headStep.offset, stageHeadScale(motion, current.stage)),
       };
       first = false;
       const step = stepGarden(env, current, frameInput);
@@ -448,6 +463,9 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       quietRef.current = stepQuietHint(quietRef.current, { taken, required, ended: step.state.session.phase === 'SAVED' });
       for (const effect of step.effects) {
         if (effect.kind === 'lanternLit') audio.playNote(effect.index);
+        // The candles and the warmth of the hall start their eased rise at the session time of the effect (hall-level Req 8.2).
+        if (effect.kind === 'candlesLit') lightingRef.current = withCandlesLit(lightingRef.current, effect.count, effect.total, sessionClockRef.current);
+        if (effect.kind === 'roomWarmed') lightingRef.current = withRoomWarmed(lightingRef.current, effect.warmth, sessionClockRef.current);
         // An echo note of the hall sounds with its longer tail, in the playback and when the player enters it (hall-level Req 9).
         if (effect.kind === 'echoCue') {
           const note = env.content.hall.echoes.objects[effect.index]?.note;
@@ -483,6 +501,27 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       }
       // The lit lanterns flicker on the session clock, so Pause freezes the flicker with the session (Req 17.2, 17.3).
       sessionClockRef.current += clocks.sessionDt;
+      // The doors, the candles, the warmth and the marks of the echo objects, in the DOM, in both modes (hall-level design 2.9).
+      const decor = decorRef.current;
+      if (decor !== null) {
+        paintLayer(
+          decor,
+          hallDecorOf({
+            state: step.state,
+            frame: env.reach.frame,
+            content: env.content.hall,
+            lighting: lightingRef.current,
+            sessionMs: sessionClockRef.current,
+            motion: frameInput.motion,
+          }),
+        );
+      }
+      // An echo object whose cue is on shows its light on the disc as well (hall-level Req 9.4).
+      if (scene !== null && step.state.stage?.kind === 'hall') {
+        for (const target of frameTargets(step.state)) {
+          if (target.shape === 'echo') scene.setTargetColour(target.id, colourNumber(target.lit ? 'lanternGlow' : 'grey6'));
+        }
+      }
       const lanternRule = step.state.stage?.kind === 'lantern' ? step.state.stage.rule : null;
       // The reveal follows the lanterns' light, which eases on the session clock, so Pause and the tracking hold freeze it.
       reveal = stepReveal(reveal, lanternRule);
@@ -651,6 +690,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         </div>
       ) : null}
       <PlayArea aspect={ASPECT} areaRef={playRef} onPointerDown={() => audioRef.current?.start({ kind: 'pointerdown' })}>
+        <div ref={decorRef} className="garden-decor" aria-hidden="true" />
         {props.camera ? null : targets.map((target) =>
           target.centre === null ? null : (
             <div

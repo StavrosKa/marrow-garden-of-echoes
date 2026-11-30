@@ -31,6 +31,18 @@ describe('sprite slots', () => {
       'forest-fartrees-b',
       'glade2-trunk-left',
       'glade2-trunk-right',
+      'echo-orb',
+      'echo-swirl',
+      'candle-unlit',
+      'candle-lit',
+      'hall-wall',
+      'hall-columns',
+      'hall-furniture',
+      'hall-arch',
+      'hall-drape-left',
+      'hall-drape-right',
+      'hall-backdoor-frame',
+      'hall-backdoor-leaf',
     ]);
   });
 

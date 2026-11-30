@@ -13,6 +13,7 @@ import { lanternSceneKey, lanternSceneTargets } from '../stages/lantern-glade/sc
 import { whisperSceneKey, whisperSceneTargets } from '../stages/whisper-glade/scene';
 import { colourNumber, theme, type ThemeToken } from '../ui/theme';
 import { FOREST_LAYERS, WHISPER_LAYERS } from './forestLayers';
+import { HALL_BANDS, HALL_LAYERS } from './hallLayers';
 import type { ArtName } from './artRegistry';
 import { artOf } from './artStore';
 import { spriteSlot, type SpriteName } from './spriteSlot';
@@ -66,11 +67,16 @@ export const TARGET_VISUAL_RATIO = 0.5;
 /** The cover of a cross-fade is the darkest grey of the ramp (Req 2.4). */
 export const COVER_TOKEN: ThemeToken = 'grey0';
 
-/** The backdrop of the scene: the Lantern Glade forest, or the Whisper Glade (Req 2.4). Each has its own layers. */
-export type Backdrop = 'lantern' | 'whisper';
+/**
+ * The backdrop of the scene: the Lantern Glade forest, the Whisper Glade (Req 2.4), or the inside of the hall (hall-level Req 3).
+ * Each has its own layers.
+ */
+export type Backdrop = 'lantern' | 'whisper' | 'hall';
 
-/** The index of journey A in the route, the travel the backdrop switch belongs to. */
+/** The indexes of journey A and of the two doors in the route, the travels the backdrop switches belong to. */
 const JOURNEY_A_STEP = ROUTE.findIndex((step) => step.kind === 'travel' && step.journey === 'journeyA');
+const DOOR_HALL_STEP = ROUTE.findIndex((step) => step.kind === 'travel' && step.journey === 'doorHall');
+const DOOR_GARDEN_STEP = ROUTE.findIndex((step) => step.kind === 'travel' && step.journey === 'doorGarden');
 
 /**
  * The backdrop of the scene in this frame. It switches once, to the Whisper Glade, and never back (`current` latches it).
@@ -78,8 +84,14 @@ const JOURNEY_A_STEP = ROUTE.findIndex((step) => step.kind === 'travel' && step.
  * switches at the plateau of its cross-fade, where the cover is full, so the switch is hidden under the cover (Req 2.4).
  */
 export function backdropOf(session: SessionState, motion: MotionLevel, current: Backdrop): Backdrop {
+  // The hall (hall-level Req 2, 10): inside from the arrival of the door travel (in Reduced motion, from the plateau of its
+  // cross-fade) until the garden is reached (in Reduced motion, from the plateau of the cross-fade out).
+  const covered = (step: number): boolean => session.phase === 'TRAVELLING' && session.step === step && (session.travel?.cover ?? 0) >= 1;
+  if (session.stage === 'bloom') return 'whisper';
+  if (current === 'hall') return motion === 'reduced' && covered(DOOR_GARDEN_STEP) ? 'whisper' : 'hall';
+  if (session.stage === 'whisper-hall' || (motion === 'reduced' && covered(DOOR_HALL_STEP))) return 'hall';
   if (current === 'whisper') return 'whisper';
-  if (session.stage === 'whisper-glade' || session.stage === 'whisper-hall' || session.stage === 'bloom') return 'whisper';
+  if (session.stage === 'whisper-glade') return 'whisper';
   if (session.done.includes('whisper-glade')) return 'whisper';
   const crossing =
     motion === 'reduced' &&
@@ -206,6 +218,7 @@ const WHISPER_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
 const SCENES: Readonly<Record<Backdrop, { readonly table: readonly LayerTableEntry[]; readonly bands: Readonly<Record<string, readonly LayerBand[]>> }>> = {
   lantern: { table: FOREST_LAYERS, bands: FOREST_BANDS },
   whisper: { table: WHISPER_LAYERS, bands: WHISPER_BANDS },
+  hall: { table: HALL_LAYERS, bands: HALL_BANDS },
 };
 
 /** The placeholder shapes of one layer: the slot drawable of each band whose image has not loaded, moved to its bounds. */
