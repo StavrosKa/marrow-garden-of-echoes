@@ -87,6 +87,8 @@ const CENTRE_Y = 0.5;
 const NOT_VALID_POINTER = { wrist: 'right', valid: false } as const;
 /** The head offset at rest. Literal zeros, so it is never -0. */
 const REST_HEAD: Vec2 = { x: 0, y: 0 };
+/** The pointer of a keyboard player between presses: valid, in the corner, outside every target. */
+const KEY_REST_POINTER = { wrist: 'right', valid: true, pos: REST_HEAD } as const;
 /** The simulated head reads no landmark: the pointer alone sets the offset (Req 6.7), so every landmark is left out as invalid. */
 const NO_LANDMARK = { pos: REST_HEAD, valid: false } as const;
 const NO_LANDMARKS: PoseLandmarks = {
@@ -320,6 +322,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   const helpRef = useRef(0);
   // The target a held Enter or Space keeps the simulated pointer on (hall-level Req 14.3). Simulated input only.
   const keyHeldRef = useRef<string | null>(null);
+  const keyUsedRef = useRef(false);
   const helpSeenRef = useRef(0);
   // The level title on screen and the session time it has left (Req 9.4). It starts at the machine's titleShown effect.
   const titleRef = useRef<{ readonly title: TitleId; readonly timerMs: number } | null>(null);
@@ -427,6 +430,10 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       const keyed = cameraStep === null ? keyPointerOf(frameTargets(current), keyHeldRef.current) : null;
       const pointers = cameraStep !== null ? pointersAfterHold(cameraStep.pointers, cameraStep.holdActive) : keyed !== null ? [keyed] : pointerOf(pose);
       const pointer = pointers[0] ?? NOT_VALID_POINTER;
+      // A keyboard player has no pointer between presses, so the released key is a pointer at rest, valid and outside every target:
+      // that is what lifting a finger is to the dwell latch, and without it a new entry could never be selected. The head view
+      // still reads the pointer as it was, so the head does not sway to the corner.
+      const gamePointers = cameraStep === null && keyUsedRef.current && !pointer.valid ? [KEY_REST_POINTER] : pointers;
       const headInput: HeadViewInput = {
         mode: 'simulated',
         tuning: MARROW_TUNING,
@@ -448,7 +455,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         sessionDt: clocks.sessionDt,
         motion,
         suspension: { paused, holdActive },
-        pointers,
+        pointers: gamePointers,
         helpRequested,
         // Inside the hall the walls are close, so the head offsets are smaller still (hall-level Req 3.2, steering 8).
         head: scaledHead(headStep.offset, stageHeadScale(motion, current.stage)),
@@ -707,7 +714,10 @@ export function GardenStage(props: GardenStageProps): ReactElement {
               onKeyDown={(event) => {
                 if (!isPressKey(event.key)) return;
                 event.preventDefault();
-                if (!event.repeat) keyHeldRef.current = key.id;
+                if (!event.repeat) {
+                  keyHeldRef.current = key.id;
+                  keyUsedRef.current = true;
+                }
               }}
               onKeyUp={(event) => {
                 if (!isPressKey(event.key)) return;

@@ -164,6 +164,57 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
     await expect(page.locator('button[data-key-target]')).toHaveCount(4);
   });
 
+  test('the keyboard alone plays the hall: the door, both rounds repeated with held Enter, and the Bloom target is reached (Req 14.3)', async ({ page }) => {
+    test.setTimeout(HALL_TIMEOUT_MS);
+    await prepare(page);
+    await page.goto('/?start=whisper-hall');
+    await expect(page.locator('main.garden-stage')).toBeVisible();
+    const seen: string[] = [];
+    const rounds = { watched: 0, entered: 0 };
+    let cues: string[] = [];
+    let watching = false;
+    let held = '';
+    const release = async (): Promise<void> => {
+      if (held !== '') await page.keyboard.up('Enter');
+      held = '';
+    };
+    const deadline = Date.now() + LOOP_BUDGET_MS;
+    for (;;) {
+      const snap = await snapshot(page);
+      if (snap.stage !== '' && seen[seen.length - 1] !== snap.stage) seen.push(snap.stage);
+      if (snap.markers.some((marker) => marker.id === BLOOM_TARGET)) break;
+      if (Date.now() > deadline) throw new Error(`the Bloom target was not reached; stages ${seen.join(' > ')}; last ${JSON.stringify(snap)}`);
+
+      const playback = snap.instruction === GARDEN_COPY.hall.watch || snap.instruction === GARDEN_COPY.hall.mistake;
+      if (playback && !watching) {
+        cues = [];
+        rounds.watched += 1;
+      }
+      if (playback) for (const id of snap.lit) if (!cues.includes(id)) cues.push(id);
+      watching = playback;
+
+      // The id of the button to hold: the door at the door, the first remembered item not lit yet on the player's turn.
+      let aim = '';
+      if (snap.markers.some((marker) => marker.id === DOOR_TARGET)) aim = DOOR_TARGET;
+      else if (!playback) aim = cues.find((id) => !snap.lit.includes(id) && snap.markers.some((marker) => marker.id === id)) ?? '';
+      if (aim !== held) {
+        await release();
+        if (aim !== '') {
+          await page.locator(`button[data-key-target="${aim}"]`).focus();
+          await page.keyboard.down('Enter');
+          held = aim;
+          if (aim !== DOOR_TARGET) rounds.entered += 1;
+        }
+      }
+      await page.waitForTimeout(AIM_INTERVAL_MS);
+    }
+    await release();
+    expect(seen).toContain('whisper-hall');
+    expect(rounds.watched).toBeGreaterThanOrEqual(2);
+    expect(rounds.entered).toBeGreaterThanOrEqual(5);
+    expect(await page.evaluate(() => (globalThis as unknown as { __cameraRequests: number }).__cameraRequests)).toBe(0);
+  });
+
   test('the door target is the only target before the door is opened, and a pointer away from it leaves the door shut', async ({ page }) => {
     test.setTimeout(60_000);
     await prepare(page);
