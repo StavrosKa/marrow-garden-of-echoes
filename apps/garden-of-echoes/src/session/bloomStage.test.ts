@@ -188,6 +188,30 @@ describe('Bloom in the stage driver', () => {
     expect(bloomOf(paused).rule.garden.strokes).toHaveLength(1);
   });
 
+  it('2.2, 5.4: after Draw and Stop, Draw can be selected again, and Undo twice in a row (each control is a new period)', () => {
+    // Two plants, drawn in one drawing mode.
+    let state = drawing(bloomIn());
+    for (const y of [0.3, 0.6]) {
+      for (let i = 0; i <= 6; i++) state = stepGarden(env, state, frame({ pointers: [at(areaPoint(state, 0.15 + i * 0.1, y))] })).state;
+      state = stepGarden(env, state, frame({ pointers: [at({ x: 0.02, y: 0.02 })] })).state;
+    }
+    expect(bloomOf(state).rule.garden.strokes).toHaveLength(2);
+    const away = [at({ x: 0.02, y: 0.02 })];
+    for (let n = 2; n > 0; n--) {
+      const undo = centreOf(state, 'undo');
+      if (undo === null) throw new Error('Undo is not active');
+      state = run(state, [at(undo)], (s) => bloomOf(s).rule.garden.strokes.length < n).state;
+      expect(bloomOf(state).rule.garden.strokes).toHaveLength(n - 1);
+      state = stepGarden(env, state, frame({ pointers: away })).state;
+    }
+    state = stepGarden(env, state, frame({ keyControls: ['stop'] })).state;
+    expect(bloomOf(state).rule.mode).toBe('idle');
+    // The hand is seen outside Draw once it is back (the dwell's re-entry rule, marrow Req 17.12), then holds it again.
+    state = stepGarden(env, state, frame({ pointers: away })).state;
+    const again = drawing(state);
+    expect(bloomOf(again).rule.mode).toBe('drawing');
+  });
+
   it('2.7: Stop by key acts at once', () => {
     const state = drawing(bloomIn());
     const stopped = stepGarden(env, state, frame({ keyControls: ['stop'] })).state;

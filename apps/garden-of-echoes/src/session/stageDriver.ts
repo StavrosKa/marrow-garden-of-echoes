@@ -831,6 +831,9 @@ function activationOf(stage: ActiveStage, id: string): string {
   // Each entry of each attempt of the Echo challenge is a new period, so a selection counts once per entry: an item that was
   // entered can be selected again, and that is a mistake (hall-level Req 4.8), once the hand has left it (marrow Req 17.12).
   if (stage.kind === 'hall') return `${base}:${stage.rule.round}:${stage.rule.recall?.attempt ?? 0}:${stage.rule.recall?.entered ?? 0}`;
+  // A Bloom control is a new period after every change of mode or of the garden, so Draw after Stop, a second Undo and a
+  // second save can each be selected (bloom-garden Req 2.2, 5.4, 6.7).
+  if (stage.kind === 'bloom') return `${base}:${stage.rule.epoch}`;
   if (stage.kind !== 'whisper' || stage.rule.path.phase !== 'waiting') return base;
   return `${base}:${stage.rule.attention.completed}:${stage.rule.attention.mistakes}`;
 }

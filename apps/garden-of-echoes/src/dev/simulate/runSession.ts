@@ -9,7 +9,7 @@
 // The view of the play area (ASPECT, the pointer mapping, the whole-frame reach, the scene scale 1) repeats what
 // ui/GardenStage.tsx builds in its environment(). It is not imported from there, because that file is a React
 // component (see the journal entry of garden-level task 7).
-import { ATTENTION_TUNING, currentPresentation, inRestingBand, seedRng, type Rng } from 'marrow/challenges';
+import { ATTENTION_TUNING, currentPresentation, inRestingBand, nextUnit, seedRng, type Rng } from 'marrow/challenges';
 import {
   createCalibration,
   createTracking,
@@ -29,6 +29,8 @@ import {
   type Vec2,
 } from 'marrow/core';
 import { chooseFor, chooseRecall, checkInvariant, framesFor, startInvariantLog, sweepSamples, type RunSummary, type SimProfile } from 'marrow/sim';
+import type { GardenPoint } from '../../stages/bloom/garden';
+import { saveRoundTrips, strokeFromOneRun } from './bloomInvariants';
 import {
   depthScale,
   parallaxMargin,
@@ -50,6 +52,7 @@ import {
   placeholderLayerOf,
   placeholderPointOf,
   stepGarden,
+  viewOf,
   type GardenEnv,
   type GardenFrame,
   type GardenState,
@@ -134,6 +137,11 @@ export interface SessionStats {
   readonly replayProbes: number;
   /** The largest session delta of a step, in milliseconds. */
   readonly maxSessionDtMs: number;
+  /** The plants grown in Bloom, and the tracking gaps made in the middle of a stroke (bloom-garden task 7.1). */
+  readonly bloomPlants: number;
+  readonly bloomGaps: number;
+  /** The frames in which the other wrist was inside the drawing area while a stroke was drawn (bloom-garden Req 2.3). */
+  readonly bloomOtherWristFrames: number;
 }
 
 /** One run: its summary and its counters. */
@@ -156,7 +164,35 @@ const EMPTY_STATS: SessionStats = {
   helpSteps: 0,
   mistakes: 0,
   maxSessionDtMs: 0,
+  bloomPlants: 0,
+  bloomGaps: 0,
+  bloomOtherWristFrames: 0,
 };
+
+/** Bloom in the simulator (bloom-garden task 7.1): three strokes of 12 frames, each maybe with a one-frame tracking gap. */
+const BLOOM_STROKES = 3;
+const BLOOM_STROKE_FRAMES = 12;
+const BLOOM_GAP_CHANCE = 0.5;
+/** A resting place outside every target and the drawing area, in screen units. */
+const BLOOM_REST: Vec2 = { x: 0.02, y: 0.02 };
+
+/** The garden point of frame `f` of stroke `k`: a gentle arc across the area, one row per stroke. */
+function bloomArcPoint(k: number, f: number): GardenPoint {
+  const t = f / (BLOOM_STROKE_FRAMES - 1);
+  return [0.15 + 0.7 * t, 0.3 + 0.2 * k - 0.15 * Math.sin(Math.PI * t)];
+}
+
+/** The screen point of a garden point of the Bloom area, at the session's interaction view. */
+function bloomScreenOf(state: GardenState, point: GardenPoint, env: GardenEnv): Vec2 | null {
+  const stage = state.stage;
+  if (stage === null || stage.kind !== 'bloom') return null;
+  const { area } = stage;
+  return worldToScreen(
+    { x: area.x + point[0] * area.w, y: area.y + point[1] * area.h, ...area.layer },
+    viewOf(state.session, state.view.interaction),
+    env.reach.frame,
+  );
+}
 
 let cachedEnv: GardenEnv | null = null;
 
@@ -336,7 +372,13 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
     helpSteps: 0,
     mistakes: 0,
     maxSessionDtMs: 0,
+    bloomPlants: 0,
+    bloomGaps: 0,
+    bloomOtherWristFrames: 0,
   };
+  // The Bloom script: strokes drawn so far, the frame of the stroke in progress, the frame of its gap (or -1), and the points
+  // the drawing wrist gave in the current run of valid frames.
+  const bloom = { strokes: 0, frame: -1, gapAt: -1, run: [] as GardenPoint[] };
   const finish = (completed: boolean, violations: readonly string[]): SessionRun => ({
     summary: { profile: profile.name, seed, completed, helpStepsUsed: counts.helpSteps, violations },
     stats: { ...counts, steps: budget.steps },
@@ -428,8 +470,15 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
         liftFrames = 1;
       }
     }
-    // Bloom: the hand goes to "Save my garden" (bloom-garden task 4; the drawing profile comes with task 7).
-    if (stage !== null && stage.kind === 'bloom') area = areas.find((candidate) => candidate.targetId === bloomTargetId('save')) ?? area;
+    // Bloom: the hand selects Draw, draws BLOOM_STROKES strokes, then saves (bloom-garden task 7.1).
+    if (stage !== null && stage.kind === 'bloom') {
+      const want = bloom.strokes < BLOOM_STROKES && stage.rule.mode === 'idle' ? 'draw' : 'save';
+      // A control that still holds the hand's latch (it was selected, and the hand has not been seen outside it since) waits
+      // for the hand to lift: a tracking hold can swallow a single lifted frame.
+      const latched = garden.dwell.targets.some((t) => t.targetId === bloomTargetId(want) && t.latch.length > 0);
+      if (latched) liftFrames = Math.max(liftFrames, 1);
+      area = areas.find((candidate) => candidate.targetId === bloomTargetId(want)) ?? area;
+    }
     const lifted = liftFrames > 0;
     if (lifted) liftFrames--;
     const aimScreen = probePoint ?? (area === undefined ? null : area.centre);
@@ -490,9 +539,55 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
       suspension,
       pointers: [pointerOf(pose)],
     };
+    // While drawing, the script moves both wrists: the drawing wrist along the stroke, with its gap, and the other wrist inside
+    // the area, where it must never draw (bloom-garden Req 2.3, 3.3).
+    const runBefore = bloom.run;
+    let bloomFrame = frame;
+    if (garden.stage !== null && garden.stage.kind === 'bloom' && garden.stage.rule.mode === 'drawing' && bloom.strokes < BLOOM_STROKES && !holdNow && !probing) {
+      const rule = garden.stage.rule;
+      const drawer = rule.drawingWrist ?? 'right';
+      const other = drawer === 'right' ? 'left' : 'right';
+      if (bloom.frame < 0) {
+        bloom.frame = 0;
+        const gap = nextUnit(rng);
+        rng = gap.rng;
+        bloom.gapAt = gap.value < BLOOM_GAP_CHANCE ? Math.floor(BLOOM_STROKE_FRAMES / 2) : -1;
+      }
+      const f = bloom.frame;
+      const otherAt = bloomScreenOf(garden, [0.5, 0.95], env);
+      const pointers: PointerInput[] = [];
+      if (f >= BLOOM_STROKE_FRAMES) {
+        // The hand leaves the area: the stroke closes.
+        pointers.push({ wrist: drawer, valid: true, pos: BLOOM_REST });
+        bloom.strokes++;
+        bloom.frame = -1;
+        bloom.run = [];
+      } else if (f === bloom.gapAt) {
+        pointers.push({ wrist: drawer, valid: false });
+        counts.bloomGaps++;
+        bloom.run = [];
+        bloom.frame++;
+      } else {
+        const point = bloomArcPoint(bloom.strokes, f);
+        const at = bloomScreenOf(garden, point, env);
+        if (at !== null) {
+          pointers.push({ wrist: drawer, valid: true, pos: at });
+          bloom.run = [...bloom.run, point];
+        }
+        bloom.frame++;
+      }
+      if (otherAt !== null) {
+        pointers.push({ wrist: other, valid: true, pos: otherAt });
+        counts.bloomOtherWristFrames++;
+      }
+      bloomFrame = { ...frame, pointers };
+    } else if (garden.stage?.kind === 'bloom' && garden.stage.rule.mode !== 'drawing') {
+      bloom.frame = -1;
+      bloom.run = [];
+    }
     const before = garden;
     const replayAimed = probePoint === null && area !== undefined && area.targetId === REPLAY_TARGET_ID;
-    const step = stepGarden(env, garden, frame);
+    const step = stepGarden(env, garden, bloomFrame);
     garden = step.state;
 
     let accepted = false;
@@ -575,6 +670,25 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
       }
     }
     for (const [name, line] of hallLines) log = checkInvariant(log, name, line === null, () => line ?? '');
+
+    // The invariants of Bloom (bloom-garden Req 2.3, 3.3, 6.6): a new plant holds only the points of the run that closed, and a
+    // save round-trips.
+    if (garden.stage !== null && garden.stage.kind === 'bloom') {
+      const strokes = garden.stage.rule.garden.strokes;
+      for (const effect of step.effects) {
+        if (effect.kind !== 'bloom') continue;
+        if (effect.event.kind === 'plantGrown') {
+          counts.bloomPlants++;
+          const stroke = strokes[effect.event.index];
+          const line = stroke === undefined ? null : strokeFromOneRun(stroke.points, runBefore);
+          log = checkInvariant(log, 'a stroke never bridges a gap', line === null, () => line ?? '');
+        }
+        if (effect.event.kind === 'saveRequested') {
+          const line = saveRoundTrips(garden.stage.rule.garden);
+          log = checkInvariant(log, 'save then load gives the same plants', line === null, () => line ?? '');
+        }
+      }
+    }
 
     // Invariant 3: no hit area while the travel is not arrived. Before the first travel there is no travel to check.
     const travel = garden.session.travel;

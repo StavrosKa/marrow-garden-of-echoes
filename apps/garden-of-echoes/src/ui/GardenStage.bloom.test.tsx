@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { makeMapping, TUNING } from 'marrow/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GARDEN_COPY } from '../copy/garden';
-import type { GardenStore } from '../stages/bloom/gardenStore';
+import { GARDEN_KEY, type GardenStore } from '../stages/bloom/gardenStore';
 import { encodeGarden } from '../stages/bloom/saveFormat';
 import { GardenStage } from './GardenStage';
 
@@ -146,6 +146,21 @@ describe('Bloom on the stage screen', () => {
     const plant = document.querySelector('[data-testid="plant"]');
     expect(plant?.getAttribute('data-points')).toBe('0.1,0.5 0.9,0.5');
     expect(plant?.getAttribute('data-grow')).toBe('1.0000');
+  });
+
+  it('9.1: ?start=bloom (no store given) loads the garden saved in localStorage, and shows Bloom at depth scale 1', () => {
+    localStorage.setItem(GARDEN_KEY, encodeGarden({ strokes: [{ points: [[0.2, 0.3], [0.7, 0.6]], seed: 9, colour: 'spiritBlue' }] }));
+    try {
+      render(<GardenStage stage="bloom" />);
+      runFrame();
+      runFrame();
+      expect(document.querySelector('[data-testid="plant"]')?.getAttribute('data-points')).toBe('0.2,0.3 0.7,0.6');
+      // The hit circle of a control at scale 1 is the hit radius of the help level (0.09 of the height): 2r of 100%.
+      const draw = document.querySelector<HTMLElement>('[data-target="bloom:draw"]');
+      expect(Number.parseFloat(draw?.style.height ?? '0')).toBeCloseTo(TUNING.hitRadius * 2 * 100, 3);
+    } finally {
+      localStorage.removeItem(GARDEN_KEY);
+    }
   });
 
   it('2.7: while drawing, the Stop button acts at once', () => {

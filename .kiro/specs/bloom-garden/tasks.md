@@ -45,7 +45,7 @@ Rules: one commit per task, with a journal entry naming the tool (Claude Code, O
   - Verification: typecheck, lint, test, test:e2e.
   - _Requirements: 8.1 to 8.5_
 
-- [ ] 7. Simulator, end-to-end and handoff
+- [x] 7. Simulator, end-to-end and handoff (the end-to-end gate with the owner is open)
   - 7.1 `dev/simulate/runSession.ts` and `dev/simulate/bloomInvariants.ts`: synthetic strokes with gaps and two wrists for every profile, the invariants of Req 3 and 6, each with a test that a deliberate violation is reported. Run `npm run simulate -- --seed 42 --runs 50` and paste the output in the commit body.
   - 7.2 `?start=bloom` loads the saved garden (Req 9.1), in `start.test.tsx`. It also starts at the garden door arrival (travel 18, the `to` of `doorGarden`), not at travel 0, so the shortcut shows Bloom at depth scale 1 as the real route does (owner decision of 2026-11-30; `travelDistanceOf` in `session/machine.ts`, with a machine test).
   - 7.3 `tests/e2e/bloom-garden.spec.ts`: from `?start=bloom`, draw with the pointer, save, reload, the same plant by its test hooks; Reduced motion, muted. Update `garden-level.spec.ts` and `hall-level.spec.ts` to end at the Bloom stage.

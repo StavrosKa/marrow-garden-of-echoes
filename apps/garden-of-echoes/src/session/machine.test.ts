@@ -362,6 +362,13 @@ describe('session machine (machine.test.ts)', () => {
     expect(travelDistanceOf(lanternPlaying())).toBe(0);
   });
 
+  it('bloom-garden 7.2: Bloom reached by startAt stands at the garden threshold arrival, saved or not', () => {
+    const bloom = run(fresh(), { kind: 'startAt', stage: 'bloom' }).state;
+    expect(bloom.travel).toBeNull();
+    expect(travelDistanceOf(bloom)).toBe(TEST_SEGMENTS.doorGarden.to);
+    expect(travelDistanceOf(run(bloom, { kind: 'gardenSaved' }).state)).toBe(TEST_SEGMENTS.doorGarden.to);
+  });
+
   it('a gentle and a reduced session stop at the door too', () => {
     for (const motion of ['gentle', 'reduced'] as const) {
       const waiting = atDoor(motion);

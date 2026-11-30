@@ -120,3 +120,24 @@ describe('the adversarial and the slow profiles (9.2)', () => {
     expect(run.stats.maxSessionDtMs).toBe(TUNING.maxClockStepMs);
   });
 });
+
+describe('Bloom in the simulator (bloom-garden task 7.1)', () => {
+  it(
+    'every profile draws three plants with the other wrist in the area, and some strokes across the seeds have a tracking gap',
+    () => {
+      let gaps = 0;
+      for (const profile of SIM_PROFILES) {
+        for (const seed of [42, 43, 44]) {
+          const run = runSessionDetailed(profile, seed, { maxSteps: MAX_STEPS });
+          expect(run.summary.completed, `${profile.name} ${seed}`).toBe(true);
+          expect(run.summary.violations).toEqual([]);
+          expect(run.stats.bloomPlants, `${profile.name} ${seed}`).toBeGreaterThanOrEqual(3);
+          expect(run.stats.bloomOtherWristFrames).toBeGreaterThan(0);
+          gaps += run.stats.bloomGaps;
+        }
+      }
+      expect(gaps).toBeGreaterThan(0);
+    },
+    RUN_TIMEOUT_MS,
+  );
+});

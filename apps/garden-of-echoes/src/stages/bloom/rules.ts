@@ -28,6 +28,11 @@ export interface BloomState {
   readonly recorder: Recorder;
   /** The stroke seeds (Req 4.5). */
   readonly rng: Rng;
+  /**
+   * Counts the changes of mode and of the garden. The driver puts it in the activation id of every control, so after Draw,
+   * Stop, Undo or a save each control can be selected again (marrow Req 17.13: one selection per activation).
+   */
+  readonly epoch: number;
 }
 
 /** One control chosen this frame: by a dwell, which names its wrist, or by a key, which names none. */
@@ -83,6 +88,7 @@ export function createBloom(garden: Garden = EMPTY_GARDEN, seed: number = 0): Bl
     drawingWrist: null,
     recorder: IDLE_RECORDER,
     rng: seedRng(seed),
+    epoch: 0,
   };
 }
 
@@ -213,6 +219,9 @@ export function stepBloom(state: BloomState, input: BloomInput, tuning: Tuning =
     events.push({ kind: 'full' }, { kind: 'drawingEnded' });
     s = { ...s, mode: 'idle', drawingWrist: null };
   }
+
+  // A new epoch for the controls whenever something happened (see BloomState.epoch).
+  if (events.length > 0) s = { ...s, epoch: s.epoch + 1 };
 
   // (4) Stage time, on the session clock (Req 4.7, 7.6).
   if (!input.suspended && Number.isFinite(input.dtMs) && input.dtMs > 0) s = { ...s, clockMs: s.clockMs + input.dtMs };

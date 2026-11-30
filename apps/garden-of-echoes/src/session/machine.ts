@@ -157,10 +157,13 @@ function gateBefore(stage: StageId): number {
 
 /**
  * The travel distance of the session's view. It is the travel's own distance, and in front of a gated door that was
- * reached by `startAt` (no travel yet) it is the start of the gated travel (hall-level design 7.2, gap 2).
+ * reached by `startAt` (no travel yet) it is the start of the gated travel (hall-level design 7.2, gap 2). Bloom reached by
+ * `startAt` stands where the garden threshold arrives, so the shortcut shows it as the route does (bloom-garden task 7.2,
+ * owner decision of 2026-11-30).
  */
 export function travelDistanceOf(state: SessionState): number {
   if (state.travel !== null) return state.travel.distance;
+  if (state.stage === 'bloom') return state.segments.doorGarden.to;
   if (state.phase !== 'AT_DOOR') return 0;
   return state.segments[journeyAt(state.step)].from;
 }

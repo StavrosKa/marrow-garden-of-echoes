@@ -4,7 +4,7 @@ import { TUNING, type PointerInput } from 'marrow/core';
 import { worldToScreen } from 'world-view';
 import { loadSegments } from '../journeys/journeys';
 import segmentsJson from '../journeys/segments.json';
-import { activeHitAreas, bloomTargetId, createGarden, stepGarden, type GardenEnv, type GardenFrame, type GardenState } from '../session/stageDriver';
+import { activeHitAreas, bloomTargetId, createGarden, stepGarden, viewOf, type GardenEnv, type GardenFrame, type GardenState } from '../session/stageDriver';
 import { SIMULATED_WRISTS, wholeFrameReach } from '../session/wholeFrame';
 import { loadBloom } from '../stages/bloom/content';
 import bloomJson from '../stages/bloom/content.json';
@@ -42,7 +42,7 @@ const at = (x: number, y: number): PointerInput => ({ wrist: 'right', valid: tru
 function areaPoint(state: GardenState, gx: number, gy: number): { x: number; y: number } {
   if (state.stage?.kind !== 'bloom') throw new Error('not Bloom');
   const { area } = state.stage;
-  const s = worldToScreen({ x: area.x + gx * area.w, y: area.y + gy * area.h, ...area.layer }, { travel: 0, head: { x: 0, y: 0 } }, FRAME);
+  const s = worldToScreen({ x: area.x + gx * area.w, y: area.y + gy * area.h, ...area.layer }, viewOf(state.session), FRAME);
   if (s === null) throw new Error('culled');
   return s;
 }
