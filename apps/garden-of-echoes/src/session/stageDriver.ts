@@ -734,8 +734,9 @@ export function activeHitAreas(state: GardenState, frame: ProjectionFrame, head:
  */
 function activationOf(stage: ActiveStage, id: string): string {
   const base = `${id}@${stage.round}`;
-  // Each attempt of the Echo challenge is a new period: a selection counts once per attempt (hall-level design 2.5).
-  if (stage.kind === 'hall') return `${base}:${stage.rule.round}:${stage.rule.recall?.attempt ?? 0}`;
+  // Each entry of each attempt of the Echo challenge is a new period, so a selection counts once per entry: an item that was
+  // entered can be selected again, and that is a mistake (hall-level Req 4.8), once the hand has left it (marrow Req 17.12).
+  if (stage.kind === 'hall') return `${base}:${stage.rule.round}:${stage.rule.recall?.attempt ?? 0}:${stage.rule.recall?.entered ?? 0}`;
   if (stage.kind !== 'whisper' || stage.rule.path.phase !== 'waiting') return base;
   return `${base}:${stage.rule.attention.completed}:${stage.rule.attention.mistakes}`;
 }

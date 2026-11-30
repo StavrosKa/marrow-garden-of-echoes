@@ -79,6 +79,17 @@ describe('every profile completes for seed 42 (9.1)', () => {
     expect(gaps.stats.holdProbes).toBe(1);
   });
 
+  it('hall-level 13: every profile runs the three probes of the Echo challenge, and the profiles with wrong answers make mistakes in it', () => {
+    for (const profile of SIM_PROFILES) {
+      const run = runSessionDetailed(profile, 42, { maxSteps: MAX_STEPS });
+      expect(run.stats.doorProbes, `${profile.name} door probe`).toBe(1);
+      expect(run.stats.replayProbes, `${profile.name} replay probe`).toBe(1);
+      expect(run.stats.playbackProbeFrames, `${profile.name} playback probe`).toBeGreaterThan(0);
+    }
+    const adversarial = runSessionDetailed(profileNamed('adversarial'), 42, { maxSteps: MAX_STEPS });
+    expect(adversarial.stats.mistakes).toBeGreaterThanOrEqual(15);
+  });
+
   it('9.1 invariant 5: the adversarial profile changes a help level inside a round', () => {
     const run = runSessionDetailed(profileNamed('adversarial'), 42, { maxSteps: MAX_STEPS });
     expect(run.stats.liveLevelChanges).toBeGreaterThan(0);
@@ -97,7 +108,9 @@ describe('the adversarial and the slow profiles (9.2)', () => {
     expect(run.summary.completed).toBe(true);
     expect(run.summary.helpStepsUsed).toBeGreaterThan(0);
     expect(run.summary.violations).toEqual([]);
-    expect(run.stats.steps).toBeLessThan(MAX_STEPS / 4);
+    // The adversarial profile also fails every turn of the Echo challenge (15 mistakes, then help steps), which takes 5372 steps in
+    // all with the shipped tunings: about a quarter of the budget came from the garden alone, so the bound is a half now.
+    expect(run.stats.steps).toBeLessThan(MAX_STEPS / 2);
   });
 
   it('9.2 the slow profile completes with no violation, and its frames reach the 100 ms clamp', () => {

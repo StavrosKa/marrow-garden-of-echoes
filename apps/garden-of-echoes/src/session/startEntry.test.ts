@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { hasCopyKey } from '../copy/garden';
+import { createSession, stepSession } from './machine';
 import { startPlan } from './startEntry';
+import { TEST_SEGMENTS } from './testSegments';
 import { STAGE_IDS } from './stageOrder';
 
 const appSrc = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -35,6 +37,16 @@ describe('the ?start shortcut', () => {
     const plan = startPlan('?start=lantern-glade');
     expect(plan.kind === 'stage' ? plan.label : null).toBe('label.simulated');
     expect(hasCopyKey('label.simulated')).toBe(true);
+  });
+
+  it('hall-level 13.1: ?start=whisper-hall is simulated input over the whole frame, and the session starts in front of the hall door', () => {
+    const plan = startPlan('?start=whisper-hall');
+    expect(plan).toMatchObject({ kind: 'stage', stage: 'whisper-hall', input: 'simulated', reach: 'frame', label: 'label.simulated' });
+    if (plan.kind !== 'stage') return;
+    const free = { paused: false, holdActive: false };
+    const step = stepSession(createSession(TEST_SEGMENTS), { kind: 'startAt', stage: plan.stage }, { dtMs: 0, motion: 'full', suspension: free });
+    expect(step.state.phase).toBe('AT_DOOR');
+    expect(step.effects).toEqual([{ kind: 'doorReached' }]);
   });
 
   it('20.2: the entry files never request the camera', () => {

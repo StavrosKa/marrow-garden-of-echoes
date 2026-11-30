@@ -910,6 +910,26 @@ describe('the Echo challenge in the driver (hall-level requirements 4 to 8)', ()
     expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId)).toContain(parked);
   });
 
+  it('4.8: an item that was entered can be selected again once the hand has left it, and that is a mistake', () => {
+    let state = toYourTurn(hallInPlay());
+    state = stepGarden(env, state, frame({ pointers: [REST_POINTER] })).state;
+    const first = hallOf(state).rule.recall?.sequence[0] ?? '';
+    for (let i = 0; i < 400 && hallOf(state).rule.recall?.entered === 0; i++) {
+      state = stepGarden(env, state, frame({ pointers: pointerOnTarget(state, first) })).state;
+    }
+    expect(hallOf(state).rule.recall?.entered).toBe(1);
+    // The hand comes down for a frame, and goes back to the same object: a new period, and not the next item of the sequence.
+    state = stepGarden(env, state, frame({ pointers: [REST_POINTER] })).state;
+    const kinds: string[] = [];
+    for (let i = 0; i < 400 && !kinds.includes('mistake'); i++) {
+      const step = stepGarden(env, state, frame({ pointers: pointerOnTarget(state, first) }));
+      for (const effect of step.effects) if (effect.kind === 'hall') kinds.push(effect.event.kind);
+      state = step.state;
+    }
+    expect(kinds).toContain('mistake');
+    expect(hallOf(state).rule.recall?.hint).toBe(true);
+  });
+
   it('1.4 5.5: a pause stops the playback and a request for help, and the placement is not read again', () => {
     const state = hallInPlay();
     const before = hallOf(state).rule;

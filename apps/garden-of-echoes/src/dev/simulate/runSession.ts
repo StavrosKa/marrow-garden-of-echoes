@@ -28,7 +28,7 @@ import {
   type TrackingState,
   type Vec2,
 } from 'marrow/core';
-import { chooseFor, checkInvariant, framesFor, startInvariantLog, sweepSamples, type RunSummary, type SimProfile } from 'marrow/sim';
+import { chooseFor, chooseRecall, checkInvariant, framesFor, startInvariantLog, sweepSamples, type RunSummary, type SimProfile } from 'marrow/sim';
 import {
   depthScale,
   parallaxMargin,
@@ -45,12 +45,14 @@ import { targetsActive, type SessionEvent } from '../../session/machine';
 import {
   activeHitAreas,
   createGarden,
+  drawnTargetsOf,
   placeholderLayerOf,
   placeholderPointOf,
   stepGarden,
   type GardenEnv,
   type GardenFrame,
   type GardenState,
+  type HallRoles,
 } from '../../session/stageDriver';
 import { snapshotRound } from '../../session/roundSnapshot';
 import type { StageId } from '../../session/stageOrder';
@@ -66,6 +68,15 @@ import { loadWhisperGlade } from '../../stages/whisper-glade/content';
 import whisperGladeJson from '../../stages/whisper-glade/content.json';
 import { loadWhisperHall } from '../../stages/whisper-hall/content';
 import whisperHallJson from '../../stages/whisper-hall/content.json';
+import { REPLAY_TARGET_ID } from '../../stages/whisper-hall/rules';
+import {
+  completionAtDoor,
+  hallPointsMoved,
+  hallProgressFell,
+  mistakesAboveBound,
+  replayCountedAsMistake,
+  selectionDuringPlayback,
+} from './hallInvariants';
 
 /** The aspect of the play area: 16:9, as ui/GardenStage.tsx has it. */
 const ASPECT = 16 / 9;
@@ -112,8 +123,14 @@ export interface SessionStats {
   readonly pauseProbes: number;
   /** The help steps used (the revealStep outputs). */
   readonly helpSteps: number;
-  /** The mistakes of the attention rounds (requirement 7.1). */
+  /** The mistakes of the attention rounds (requirement 7.1) and of the Echo challenge (hall-level Req 7.1). */
   readonly mistakes: number;
+  /** The completions sent in front of the hall door, each refused with reason phase (hall-level Req 1.5). */
+  readonly doorProbes: number;
+  /** The frames in which a pointer was held on an echo object while input was closed (hall-level Req 4.5). */
+  readonly playbackProbeFrames: number;
+  /** The replays requested with the replay target, none of them a mistake (hall-level Req 7.7). */
+  readonly replayProbes: number;
   /** The largest session delta of a step, in milliseconds. */
   readonly maxSessionDtMs: number;
 }
@@ -132,6 +149,9 @@ const EMPTY_STATS: SessionStats = {
   holdFrames: 0,
   holdProbes: 0,
   pauseProbes: 0,
+  doorProbes: 0,
+  playbackProbeFrames: 0,
+  replayProbes: 0,
   helpSteps: 0,
   mistakes: 0,
   maxSessionDtMs: 0,
@@ -247,18 +267,6 @@ function bandRuleHolds(placed: PlacedRound, candidates: { points: readonly World
   return alone.kind !== 'simultaneous';
 }
 
-/**
- * The target the player aims at: in the Echo challenge, the item the sequence expects next (task 5 adds the wrong answers of
- * the profiles), and otherwise the first active target.
- */
-function aimAt(stage: GardenState['stage'], areas: readonly HitArea[]): HitArea | undefined {
-  if (stage !== null && stage.kind === 'hall' && stage.rule.recall !== null) {
-    const expected = stage.rule.recall.sequence[stage.rule.recall.entered];
-    return areas.find((candidate) => candidate.targetId === expected) ?? areas[0];
-  }
-  return areas[0];
-}
-
 /** The answer of the player to the presentation in progress: its key, and whether it dwells on the spirit. */
 interface Attempt {
   readonly key: string;
@@ -325,6 +333,9 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
     holdFrames: 0,
     holdProbes: 0,
     pauseProbes: 0,
+    doorProbes: 0,
+    playbackProbeFrames: 0,
+    replayProbes: 0,
     helpSteps: 0,
     mistakes: 0,
     maxSessionDtMs: 0,
@@ -345,6 +356,13 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
   // The turn of the Echo challenge that the hand was last lifted for (a target keeps its latch until a valid pointer is seen
   // outside it while it is supplied, marrow Req 17.12).
   let hallTurnKey = '';
+  // The answer of the player to the item the Echo challenge expects: one draw for each entry of each attempt (marrow/sim).
+  let hallChoice: { readonly key: string; readonly itemId: string } | null = null;
+  // The probes of the Echo challenge, once per run: a completion at the door, a pointer held on an echo object during the
+  // playback, and one requested replay.
+  const hallProbe = { door: false, playback: false, replay: false };
+  let hallRoles: HallRoles | null = null;
+  let hallMistakes = 0;
   let liftFrames = 0;
   // One counter per stage and kind of transition: "activated" and "rewarded" (a completion accepted).
   const transitions = new Map<string, number>();
@@ -357,7 +375,9 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
     budget.steps++;
     const areas = activeHitAreas(garden, env.reach.frame);
     const stage = garden.stage;
-    const area = aimAt(stage, areas);
+    let area: HitArea | undefined = areas[0];
+    // The pointer of the playback probe: on the first echo object, while input is closed (Req 4.5).
+    let probePoint: Vec2 | null = null;
 
     // The player's answer. A presentation of Whisper Glade is answered once per attempt: a new draw after each mistake.
     // The hand lifts for one frame at the start of each attempt, to the resting place outside every target. A latch on a
@@ -377,6 +397,33 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
         wantsDwell = attempt.dwell;
       }
     }
+    if (stage !== null && stage.kind === 'hall' && stage.rule.recall !== null) {
+      const recall = stage.rule.recall;
+      if (recall.phase === 'yourTurn') {
+        hallProbe.playback = true;
+        if (!hallProbe.replay && stage.rule.round === 0 && recall.attempt === 1 && recall.entered === 0) {
+          // The first turn asks for one replay, with the replay target.
+          area = areas.find((candidate) => candidate.targetId === REPLAY_TARGET_ID) ?? area;
+        } else {
+          const expected = recall.sequence[recall.entered] ?? '';
+          const key = `${stage.rule.round}:${recall.attempt}:${recall.entered}`;
+          if (hallChoice === null || hallChoice.key !== key) {
+            const choice = chooseRecall(profile, rng, expected, stage.rule.items);
+            rng = choice.rng;
+            hallChoice = { key, itemId: choice.itemId };
+            // The hand comes down for one frame before each entry, so a target that was just entered can be entered again: its
+            // latch ends when a valid pointer is seen outside it (marrow Req 17.12).
+            liftFrames = 1;
+          }
+          const itemId = hallChoice.itemId;
+          area = areas.find((candidate) => candidate.targetId === itemId) ?? area;
+        }
+      } else if (!hallProbe.playback && stage.rule.round === 0) {
+        const first = drawnTargetsOf(garden, env.reach.frame, garden.view.interaction).find((target) => target.id === stage.rule.items[0]);
+        probePoint = first?.centre ?? null;
+        if (probePoint !== null) counts.playbackProbeFrames++;
+      }
+    }
     if (stage !== null && stage.kind === 'hall' && stage.rule.recall !== null && stage.rule.recall.phase === 'yourTurn') {
       const turnKey = `${stage.rule.round}:${stage.rule.recall.attempt}`;
       if (turnKey !== hallTurnKey) {
@@ -386,8 +433,9 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
     }
     const lifted = liftFrames > 0;
     if (lifted) liftFrames--;
-    const aim: Vec2 | null = area === undefined || lifted ? null : POINTER_MAPPING.toCamera(area.centre);
-    const dwell = area !== undefined && wantsDwell && !lifted;
+    const aimScreen = probePoint ?? (area === undefined ? null : area.centre);
+    const aim: Vec2 | null = aimScreen === null || lifted ? null : POINTER_MAPPING.toCamera(aimScreen);
+    const dwell = aimScreen !== null && (probePoint !== null || wantsDwell) && !lifted;
     const t = budget.steps * interval;
     const framed = framesFor(profile, rng, aim, dwell, ASPECT, { startMs: t, endMs: t + interval });
     rng = framed.rng;
@@ -417,12 +465,18 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
 
     let event: SessionEvent | null = pending;
     pending = null;
-    let probe: 'pause' | 'hold' | null = null;
+    let probe: 'pause' | 'hold' | 'door' | null = null;
     const activeStage = garden.session.stage;
     if (probing) {
       probed = true;
       probe = 'pause';
       event = { kind: 'stageCompleted', stage: LANTERN };
+    } else if (garden.session.phase === 'AT_DOOR' && !hallProbe.door && event === null) {
+      // A stage completion in front of the door is refused: no stage completes there (hall-level Req 1.5).
+      hallProbe.door = true;
+      counts.doorProbes++;
+      probe = 'door';
+      event = { kind: 'stageCompleted', stage: 'whisper-hall' };
     } else if (holdNow && !holdProbed && event === null && activeStage !== null && targetsActive(garden.session)) {
       holdProbed = true;
       probe = 'hold';
@@ -437,6 +491,8 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
       suspension,
       pointers: [pointerOf(pose)],
     };
+    const before = garden;
+    const replayAimed = probePoint === null && area !== undefined && area.targetId === REPLAY_TARGET_ID;
     const step = stepGarden(env, garden, frame);
     garden = step.state;
 
@@ -447,6 +503,10 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
     for (const effect of step.effects) {
       if (effect.kind === 'help' && effect.output.kind === 'revealStep') counts.helpSteps++;
       if (effect.kind === 'attention' && effect.event.kind === 'mistake') counts.mistakes++;
+      if (effect.kind === 'hall' && effect.event.kind === 'mistake') {
+        counts.mistakes++;
+        hallMistakes++;
+      }
       if (effect.kind === 'lanternLit') {
         lit = true;
         accepted = true;
@@ -486,6 +546,33 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
       counts.holdProbes++;
       log = checkInvariant(log, 'no completion under a suspension', refusedSuspended && !accepted, () => 'the tracking hold did not refuse the completion');
     }
+
+    // The invariants of the Echo challenge (hall-level design 5): no selection while input is closed, the candles and the warmth
+    // never fall, the four points do not move, a replay is not a mistake, no completion at the door, and the recall bound.
+    const hallLines: [string, string | null][] = [
+      ['no selection while input is closed', selectionDuringPlayback(before, step.effects)],
+      ['candles and warmth never fall', hallProgressFell(before, garden)],
+      // Only a step in which the player aimed at the replay target can be a replay: a mistake also restarts the playback.
+      ['a replay is not a mistake', replayAimed ? replayCountedAsMistake(step.effects) : null],
+    ];
+    if (garden.stage !== null && garden.stage.kind === 'hall') {
+      hallRoles ??= garden.stage.roles;
+      hallLines.push(['the hall targets do not move', hallPointsMoved(hallRoles, garden)]);
+    }
+    if (probe === 'door') hallLines.push(['no completion at the door', completionAtDoor(step.effects)]);
+    for (const effect of step.effects) {
+      if (effect.kind === 'hall' && effect.event.kind === 'playbackStarted' && effect.event.attempt > 1 && !hallProbe.replay) {
+        // The first replay of the run is the probe: it must have started a playback and counted no mistake.
+        hallProbe.replay = true;
+        counts.replayProbes++;
+      }
+      if (effect.kind === 'hall' && effect.event.kind === 'roundCompleted' && before.stage?.kind === 'hall' && before.stage.rule.recall !== null) {
+        const recall = before.stage.rule.recall;
+        hallLines.push(['a round ends within the recall bound', mistakesAboveBound(hallMistakes, recall.windows, recall.fullLength)]);
+        hallMistakes = 0;
+      }
+    }
+    for (const [name, line] of hallLines) log = checkInvariant(log, name, line === null, () => line ?? '');
 
     // Invariant 3: no hit area while the travel is not arrived. Before the first travel there is no travel to check.
     const travel = garden.session.travel;
