@@ -131,7 +131,7 @@ interface BloomState {
   readonly mode: 'idle' | 'drawing' | 'confirmReset';
   readonly drawingWrist: WristId | null;
   readonly recorder: Recorder;
-  readonly rngState: number;                     // the stroke seeds (Req 4.5)
+  readonly rng: Rng;                             // the stroke seeds (Req 4.5), seeded from the session's generator at activation
 }
 
 type BloomInput = {
