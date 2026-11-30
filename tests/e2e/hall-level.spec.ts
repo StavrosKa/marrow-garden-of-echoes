@@ -4,9 +4,11 @@
 // (their data-target values), not their text. No test requests the camera: getUserMedia is replaced by a counter that refuses.
 //
 // The player's part is the one a person has: the cue of the playback shows as a lit marker (data-lit) in its order, and on the
-// player's turn the first item that is not lit yet is held until it lights. The pointer rests in a corner in between.
+// player's turn the first item that is not lit yet is held until it lights. The pointer rests in a corner of the visible play
+// area in between, and stays there for the first frames of each turn. The cues are recorded in the page (hallCues.ts).
 import { expect, test, type Page } from '@playwright/test';
 import { GARDEN_COPY } from '../../apps/garden-of-echoes/src/copy/garden';
+import { hallCuesOf, installHallCueRecorder, settleTurn, visiblePart, type Box } from './hallCues';
 
 const SETTINGS_KEY = 'garden-of-echoes.settings';
 /** The data-target value of the door target of the hall (the id the app gives it), and of the one target of Bloom. */
@@ -33,7 +35,9 @@ interface Snapshot {
   readonly markers: readonly Marker[];
   readonly lit: readonly string[];
   readonly endCard: boolean;
-  readonly play: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
+  readonly play: Box | null;
+  /** The size of the window, for the part of the play area that is on screen. */
+  readonly view: { readonly w: number; readonly h: number };
 }
 
 async function prepare(page: Page): Promise<void> {
@@ -49,6 +53,7 @@ async function prepare(page: Page): Promise<void> {
     }
     globalThis.localStorage.setItem(settingsKey, JSON.stringify({ version: 1, mute: true }));
   }, SETTINGS_KEY);
+  await installHallCueRecorder(page);
 }
 
 async function snapshot(page: Page): Promise<Snapshot> {
@@ -67,12 +72,16 @@ async function snapshot(page: Page): Promise<Snapshot> {
       lit: [...document.querySelectorAll<HTMLElement>('[data-target][data-lit="yes"]')].map((el) => el.dataset.target ?? ''),
       endCard: document.querySelector('[data-testid="end-card"]') !== null,
       play: play === undefined ? null : { x: play.x, y: play.y, w: play.width, h: play.height },
+      view: { w: window.innerWidth, h: window.innerHeight },
     };
   });
 }
 
-const parkOf = (snap: Snapshot): { x: number; y: number } | null =>
-  snap.play === null ? null : { x: snap.play.x + snap.play.w * PARK.x, y: snap.play.y + snap.play.h * PARK.y };
+/** The resting point, in the part of the play area that is on screen: a point below the window is not on the play area. */
+function parkOf(snap: Snapshot): { x: number; y: number } | null {
+  const box = snap.play === null ? null : visiblePart(snap.play, snap.view);
+  return box === null ? null : { x: box.x + box.w * PARK.x, y: box.y + box.h * PARK.y };
+}
 
 test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 10, 13.5)', () => {
   test.use({ reducedMotion: 'reduce' });
@@ -94,6 +103,7 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
     const rounds = { watched: 0, entered: 0 };
     let cues: string[] = [];
     let watching = false;
+    let turnOpen = false;
     let heldTarget = '';
     const deadline = Date.now() + LOOP_BUDGET_MS;
     let last: Snapshot | null = null;
@@ -102,16 +112,17 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
       last = snap;
       if (snap.stage !== '' && seen[seen.length - 1] !== snap.stage) seen.push(snap.stage);
       if (snap.markers.some((marker) => marker.id === BLOOM_TARGET)) break;
-      if (Date.now() > deadline) throw new Error(`the Bloom target was not reached; stages ${seen.join(' > ')}; last ${JSON.stringify(last)}`);
+      if (Date.now() > deadline) {
+        throw new Error(`the Bloom target was not reached; stages ${seen.join(' > ')}; cues ${cues.join(',')}; last ${JSON.stringify(last)}`);
+      }
 
-      // The playback: the cue lights one marker at a time, and the player remembers the order.
+      // The playback: the cue lights one marker at a time, and the player remembers the order (recorded in the page, hallCues.ts).
       const playback = snap.instruction === GARDEN_COPY.hall.watch || snap.instruction === GARDEN_COPY.hall.mistake;
       if (playback && !watching) {
-        cues = [];
         heldTarget = '';
         rounds.watched += 1;
       }
-      if (playback) for (const id of snap.lit) if (!cues.includes(id)) cues.push(id);
+      if (playback) cues = await hallCuesOf(page);
       watching = playback;
 
       // The target to hold: the door at the door, the first item of the sequence that is not lit yet on the player's turn, and
@@ -119,6 +130,16 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
       let aim: { x: number; y: number } | null = null;
       const doorMarker = snap.markers.find((marker) => marker.id === DOOR_TARGET);
       const echoes = snap.markers.filter((marker) => marker.shape === 'echo');
+      // The turn has just opened: the pointer stays parked for its first frames, so the last selection's latch clears (hallCues.ts).
+      const opening = echoes.length > 0 && !turnOpen;
+      turnOpen = echoes.length > 0;
+      if (opening) {
+        cues = await hallCuesOf(page);
+        const rest = parkOf(snap);
+        if (rest !== null) await page.mouse.move(rest.x, rest.y);
+        await settleTurn(page);
+        continue;
+      }
       if (doorMarker !== undefined) aim = doorMarker;
       else if (echoes.length > 0) {
         const next = cues.find((id) => !snap.lit.includes(id));
@@ -174,6 +195,7 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
     const rounds = { watched: 0, entered: 0 };
     let cues: string[] = [];
     let watching = false;
+    let turnOpen = false;
     let held = '';
     const release = async (): Promise<void> => {
       if (held !== '') await page.keyboard.up('Enter');
@@ -187,12 +209,19 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
       if (Date.now() > deadline) throw new Error(`the Bloom target was not reached; stages ${seen.join(' > ')}; last ${JSON.stringify(snap)}`);
 
       const playback = snap.instruction === GARDEN_COPY.hall.watch || snap.instruction === GARDEN_COPY.hall.mistake;
-      if (playback && !watching) {
-        cues = [];
-        rounds.watched += 1;
-      }
-      if (playback) for (const id of snap.lit) if (!cues.includes(id)) cues.push(id);
+      if (playback && !watching) rounds.watched += 1;
+      if (playback) cues = await hallCuesOf(page);
       watching = playback;
+      // The turn has just opened: nothing is held for its first frames, as in the mouse route above.
+      const echoActive = snap.markers.some((marker) => marker.shape === 'echo');
+      const opening = echoActive && !turnOpen;
+      turnOpen = echoActive;
+      if (opening) {
+        cues = await hallCuesOf(page);
+        await release();
+        await settleTurn(page);
+        continue;
+      }
 
       // The id of the button to hold: the door at the door, the first remembered item not lit yet on the player's turn.
       let aim = '';

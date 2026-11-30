@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { copy } from '../../apps/garden-of-echoes/src/copy';
 import { GARDEN_COPY } from '../../apps/garden-of-echoes/src/copy/garden';
+import { hallCuesOf, installHallCueRecorder, settleTurn, visiblePart, type Box } from './hallCues';
 
 /** The whole route, Lantern Glade to the end card, with arrivals of 40 to 60 s of wall time each. */
 const ROUTE_TIMEOUT_MS = 600_000;
@@ -48,7 +49,9 @@ interface Snapshot {
   readonly lit: readonly string[];
   readonly endCard: boolean;
   readonly paused: boolean;
-  readonly play: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
+  readonly play: Box | null;
+  /** The size of the window, for the part of the play area that is on screen. */
+  readonly view: { readonly w: number; readonly h: number };
 }
 
 /**
@@ -70,6 +73,7 @@ async function prepare(page: Page): Promise<void> {
     }
     globalThis.localStorage.setItem(settingsKey, JSON.stringify({ version: 1, mute: true }));
   }, SETTINGS_KEY);
+  await installHallCueRecorder(page);
 }
 
 /** The camera counter, read from the page. The spy must be installed, or the count means nothing. */
@@ -102,6 +106,7 @@ async function snapshot(page: Page): Promise<Snapshot> {
       endCard: document.querySelector('main.garden-stage[data-phase="SAVED"]') !== null,
       paused: document.querySelector('[role="dialog"]') !== null,
       play: box === undefined ? null : { x: box.x, y: box.y, w: box.width, h: box.height },
+      view: { w: window.innerWidth, h: window.innerHeight },
     };
   });
 }
@@ -132,10 +137,15 @@ function aimOf(snap: Snapshot, cues: readonly string[]): Marker | null {
   return null;
 }
 
-/** A corner of the play area with no active marker near it, so the resting pointer does not dwell on a target. */
+/**
+ * A corner of the play area with no active marker near it, so the resting pointer does not dwell on a target. The corners
+ * are those of the part that is on screen: in the hall the play area reaches below the window, and a pointer there is not
+ * valid, so the latch of the last selection would never clear (hallCues.ts).
+ */
 function parkOf(snap: Snapshot): { x: number; y: number } | null {
-  if (snap.play === null) return null;
-  const { x, y, w, h } = snap.play;
+  const box = snap.play === null ? null : visiblePart(snap.play, snap.view);
+  if (box === null) return null;
+  const { x, y, w, h } = box;
   const free = PARK_CORNERS.map((corner) => ({ x: x + w * corner.x, y: y + h * corner.y })).find(
     (point) => !snap.markers.some((m) => Math.abs(m.x - point.x) < m.w / 2 + 20 && Math.abs(m.y - point.y) < m.h / 2 + 20),
   );
@@ -150,9 +160,9 @@ async function playToEndCard(page: Page): Promise<string[]> {
   const seen: string[] = [];
   const deadline = Date.now() + ROUTE_LOOP_BUDGET_MS;
   let last: Snapshot | null = null;
-  // The items of the playback in the order they lit, as a player watches them, and whether the last pass was a playback.
+  // The items of the playback in the order they lit, as a player watches them, and whether the player's turn is open.
   let cues: string[] = [];
-  let watching = false;
+  let turnOpen = false;
   for (;;) {
     const snap = await snapshot(page);
     last = snap;
@@ -163,9 +173,19 @@ async function playToEndCard(page: Page): Promise<string[]> {
       throw new Error(`no end card within ${ROUTE_LOOP_BUDGET_MS} ms; stages ${seen.join(' > ')}; last ${JSON.stringify(last)}`);
     }
     const playback = snap.instruction === GARDEN_COPY.hall.watch || snap.instruction === GARDEN_COPY.hall.mistake;
-    if (playback && !watching) cues = [];
-    if (playback) for (const id of snap.lit) if (cues[cues.length - 1] !== id && !cues.includes(id)) cues.push(id);
-    watching = playback;
+    // The cues are recorded in the page, so a slow pass misses none (hallCues.ts).
+    if (playback) cues = await hallCuesOf(page);
+    // The turn has just opened: the pointer stays parked for its first frames, so the last selection's latch clears (hallCues.ts).
+    const echoActive = snap.markers.some((marker) => marker.shape === 'echo');
+    const opening = echoActive && !turnOpen;
+    turnOpen = echoActive;
+    if (opening) {
+      cues = await hallCuesOf(page);
+      const rest = parkOf(snap);
+      if (rest !== null) await page.mouse.move(rest.x, rest.y);
+      await settleTurn(page);
+      continue;
+    }
     const aim = aimOf(snap, cues) ?? parkOf(snap);
     if (aim !== null) await page.mouse.move(aim.x, aim.y);
     await page.waitForTimeout(AIM_INTERVAL_MS);
