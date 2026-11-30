@@ -259,19 +259,21 @@ describe('the placeholder stages (requirements 9.2)', () => {
   );
 
   it.each(['bloom'] as const)(
-    '%s: a dwell on the target completes the stage, and stageCompleted is not sent before the dwell',
+    '%s: a dwell on the target saves the garden (the bridge of bloom-garden task 3), and not before the dwell',
     (stage) => {
       let state = placeholderInPlay(stage);
-      const rewardFrames: number[] = [];
+      const savedFrames: number[] = [];
       let frames = 0;
       while (state.session.done.length === 0 && frames < 200) {
         const step = stepGarden(env, state, frame({ pointers: pointerOnActive(state) }));
         frames++;
-        if (rewardsIn(step.effects) > 0) rewardFrames.push(frames);
+        if (step.state.session.phase === 'SAVED' && state.session.phase !== 'SAVED') savedFrames.push(frames);
+        expect(rewardsIn(step.effects)).toBe(0);
         state = step.state;
       }
       expect(state.session.done).toEqual([stage]);
-      expect(rewardFrames).toEqual([frames]);
+      expect(state.session.stage).toBe('bloom');
+      expect(savedFrames).toEqual([frames]);
       // The dwell takes time: the stage is not done after the first frame of the pointer.
       expect(frames).toBeGreaterThan(1);
     },

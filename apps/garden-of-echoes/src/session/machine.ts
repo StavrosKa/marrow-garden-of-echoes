@@ -46,11 +46,11 @@ export type JourneySegments = Readonly<Record<JourneyId, TravelSegment>>;
 
 export interface SessionState {
   readonly phase: Phase;
-  /** The active stage. Null in SETUP, CALIBRATING, TRAVELLING and SAVED. */
+  /** The active stage. Null in SETUP, CALIBRATING, TRAVELLING and AT_DOOR. SAVED keeps bloom (bloom-garden Req 7.3). */
   readonly stage: StageId | null;
   /** Each stage at most once. */
   readonly done: readonly StageId[];
-  /** Index into ROUTE: the stage in PLAYING, ENTERING, CELEBRATING and BLOOM, the travel in TRAVELLING. */
+  /** Index into ROUTE: the stage in PLAYING, ENTERING, CELEBRATING, BLOOM and SAVED, the travel in TRAVELLING. */
   readonly step: number;
   /** Session time left in ENTERING or CELEBRATING. */
   readonly timerMs: number;
@@ -67,7 +67,8 @@ export type SessionEvent =
   | { readonly kind: 'stageCompleted'; readonly stage: StageId }
   /** The player has opened the door in front of a gated travel (hall-level Req 1.5). */
   | { readonly kind: 'doorOpened' }
-  | { readonly kind: 'endCardShown' };
+  /** The garden was written and read back (bloom-garden Req 7.2). Bloom has no stageCompleted. */
+  | { readonly kind: 'gardenSaved' };
 
 export interface SessionInput {
   /** The session delta, in ms. Zero or less, and a value that is not finite, add no time. */
@@ -201,13 +202,13 @@ function begin(state: SessionState, stage: StageId): Outcome {
 
 /** A stage completion (table rows 5 and 6). The first failed check gives the reason. */
 function complete(state: SessionState, stage: StageId, input: SessionInput): Outcome {
-  if (state.phase !== 'PLAYING' && state.phase !== 'BLOOM') return refuse(state, 'phase');
+  // Bloom never completes: the first save moves it to SAVED (bloom-garden Req 7.2).
+  if (state.phase !== 'PLAYING') return refuse(state, 'phase');
   if (stage !== state.stage) return refuse(state, 'stage');
   if (state.done.includes(stage)) return refuse(state, 'done');
   if (input.suspension.paused || input.suspension.holdActive) return refuse(state, 'suspended');
   const done = [...state.done, stage];
   const reward: SessionEffect = { kind: 'rewardStarted', stage };
-  if (state.phase === 'BLOOM') return move({ ...state, phase: 'SAVED', stage: null, done }, [reward]);
   return move({ ...state, phase: 'CELEBRATING', timerMs: APP_SESSION_TUNING.rewardToTravelMs, done }, [reward]);
 }
 
@@ -226,6 +227,17 @@ function openDoor(state: SessionState, input: SessionInput): Outcome {
   ]);
 }
 
+/**
+ * The garden was saved (bloom-garden Req 7.1 to 7.3). The first save moves BLOOM to SAVED once and marks bloom done; the
+ * stage stays bloom, so the garden stays open. A later save stays in SAVED with no effect. A save is I/O that has already
+ * happened, so a suspension flag does not refuse it.
+ */
+function saveGarden(state: SessionState): Outcome {
+  if (state.phase === 'SAVED') return stay(state);
+  if (state.phase !== 'BLOOM') return refuse(state, 'phase');
+  return move({ ...state, phase: 'SAVED', done: [...state.done, 'bloom'] });
+}
+
 /** The events of one step (table rows 1 to 3, 5, 6 and 10 and the ignored rows of 11). */
 function handleEvent(state: SessionState, event: SessionEvent, input: SessionInput): Outcome {
   switch (event.kind) {
@@ -239,8 +251,8 @@ function handleEvent(state: SessionState, event: SessionEvent, input: SessionInp
       return complete(state, event.stage, input);
     case 'doorOpened':
       return openDoor(state, input);
-    case 'endCardShown':
-      return state.phase === 'SAVED' ? stay(state) : refuse(state, 'phase');
+    case 'gardenSaved':
+      return saveGarden(state);
   }
 }
 
@@ -309,10 +321,12 @@ export function stepSession(state: SessionState, event: SessionEvent | null, inp
 }
 
 /**
- * True when targets may be active: the phase is PLAYING, BLOOM or AT_DOOR, and travel has arrived (or no travel has
- * started yet). Req 2.7: targets never become active while travelling.
+ * True when targets may be active: the phase is PLAYING, BLOOM, SAVED or AT_DOOR, and travel has arrived (or no travel
+ * has started yet). Req 2.7: targets never become active while travelling. SAVED keeps the garden's controls (bloom-garden
+ * Req 7.3).
  */
 export function targetsActive(state: SessionState): boolean {
   const arrived = state.travel === null || state.travel.phase === 'arrived';
-  return (state.phase === 'PLAYING' || state.phase === 'BLOOM' || state.phase === 'AT_DOOR') && arrived;
+  const open = state.phase === 'PLAYING' || state.phase === 'BLOOM' || state.phase === 'SAVED' || state.phase === 'AT_DOOR';
+  return open && arrived;
 }

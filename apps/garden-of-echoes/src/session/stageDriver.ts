@@ -753,6 +753,13 @@ function complete(
   return { ...state, session: step.state };
 }
 
+/** The temporary bridge of bloom-garden task 3: the placeholder target of Bloom sends gardenSaved. Removed in task 4. */
+function saveBridge(state: GardenState, input: { dtMs: number; motion: MotionLevel; suspension: Suspension }, effects: GardenEffect[]): GardenState {
+  const step = stepSession(state.session, { kind: 'gardenSaved' }, input);
+  for (const effect of step.effects) effects.push({ kind: 'session', effect });
+  return { ...state, session: step.state };
+}
+
 /**
  * The attention events of one step, in order (design 3 step 8): each event is an effect, and its help events run
  * through the policy right after it. The demonstration flag follows the events (Req 5.3).
@@ -867,7 +874,9 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
   }
   const step = stepPlaceholder(stage.rule, selections);
   next = { ...next, stage: { ...stage, rule: step.state } };
-  if (step.completed && !stage.rule.done) next = complete(next, stage.id, sessionInput, effects);
+  // Temporary bridge (bloom-garden task 3, approved 2026-11-30): Bloom has no stageCompleted any more, so the placeholder
+  // target stands for a saved garden until task 4 replaces it with the Bloom rule.
+  if (step.completed && !stage.rule.done) next = saveBridge(next, sessionInput, effects);
   return { state: next, effects };
 }
 

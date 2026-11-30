@@ -2,7 +2,7 @@
 import { placeholderMutations, registerContract } from '../shared/contract';
 import shipped from './content.json';
 import { loadBloom, validateBloom } from './content';
-import { createPlaceholder, stepPlaceholder, targetIdOf } from './rules';
+import { createPlaceholder, stepPlaceholder, targetIdOf } from '../shared/placeholderRule';
 
 import { describe, expect, it } from 'vitest';
 import { TUNING as WORLD_TUNING } from 'world-view';

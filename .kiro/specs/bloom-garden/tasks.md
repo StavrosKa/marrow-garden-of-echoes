@@ -18,7 +18,7 @@ Rules: one commit per task, with a journal entry naming the tool (Claude Code, O
   - Verification: typecheck, lint, test.
   - _Requirements: 6.1 to 6.6_
 
-- [ ] 3. The Bloom rule and the session states (stop after plan)
+- [x] 3. The Bloom rule and the session states (stop after plan)
   - 3.1 `stages/bloom/rules.ts` (section 6): modes, drawing wrist, active controls, undo, reset confirmation, the full garden, seeds and colours, growth times. Property test: with two arbitrary wrists, every stroke point comes from the drawing wrist. Unit tests: undo steps the colour cycle back, `resetKeep` changes nothing, `resetClear` empties, 20 strokes end drawing.
   - 3.2 `session/machine.ts` (section 7.1): `gardenSaved`, `SAVED` keeps `bloom`, `stageCompleted` refused in Bloom, `targetsActive` in `SAVED`, `endCardShown` removed. Update `machine.test.ts` and `machine.properties.test.ts`.
   - Verification: typecheck, lint, test.

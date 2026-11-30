@@ -51,7 +51,7 @@ type Act =
   | 'setupDone'
   | 'startAt'
   | 'doorOpened'
-  | 'endCardShown'
+  | 'gardenSaved'
   | 'none';
 
 interface AbstractStep {
@@ -62,7 +62,7 @@ interface AbstractStep {
   readonly suspension: Suspension;
 }
 
-// Completing the active stage is weighted high, so that the scripts reach BLOOM and SAVED often.
+// Completing the active stage and saving are weighted high, so that the scripts reach BLOOM and SAVED often.
 const genAct: fc.Arbitrary<Act> = fc.oneof(
   { weight: 12, arbitrary: fc.constant<Act>('completeActive') },
   { weight: 2, arbitrary: fc.constant<Act>('completeOther') },
@@ -71,7 +71,7 @@ const genAct: fc.Arbitrary<Act> = fc.oneof(
   { weight: 2, arbitrary: fc.constant<Act>('calibrated') },
   { weight: 1, arbitrary: fc.constant<Act>('startAt') },
   { weight: 3, arbitrary: fc.constant<Act>('doorOpened') },
-  { weight: 1, arbitrary: fc.constant<Act>('endCardShown') },
+  { weight: 3, arbitrary: fc.constant<Act>('gardenSaved') },
   { weight: 4, arbitrary: fc.constant<Act>('none') },
 );
 
@@ -95,8 +95,8 @@ function resolve(s: SessionState, step: AbstractStep): SessionEvent | null {
       return { kind: 'setupDone' };
     case 'calibrated':
       return { kind: 'calibrated' };
-    case 'endCardShown':
-      return { kind: 'endCardShown' };
+    case 'gardenSaved':
+      return { kind: 'gardenSaved' };
     case 'startAt':
       return { kind: 'startAt', stage: step.pick };
     case 'doorOpened':
@@ -118,9 +118,12 @@ const isRewarded = (effects: readonly SessionEffect[]): boolean => effects.some(
 
 const stageIndex = (stage: StageId): number => STAGE_IDS.indexOf(stage);
 
-/** The reason a completion is refused, by the order of the rules: phase, stage, done, suspended. Null when accepted. */
+/**
+ * The reason a completion is refused, by the order of the rules: phase, stage, done, suspended. Null when accepted. Bloom
+ * never completes: the first save moves it to SAVED (bloom-garden Req 7.2).
+ */
 function refusalOf(s: SessionState, stage: StageId, suspension: Suspension): IgnoreReason | null {
-  if (s.phase !== 'PLAYING' && s.phase !== 'BLOOM') return 'phase';
+  if (s.phase !== 'PLAYING') return 'phase';
   if (stage !== s.stage) return 'stage';
   if (s.done.includes(stage)) return 'done';
   if (suspension.paused || suspension.holdActive) return 'suspended';
@@ -187,8 +190,8 @@ describe('session machine properties (machine.properties.test.ts)', () => {
     );
   });
 
-  it('P3: no completion is accepted while entering, travelling, celebrating, at the door, in setup, calibrating or saved (Req 1.4)', () => {
-    const closed: readonly Phase[] = ['SETUP', 'CALIBRATING', 'ENTERING', 'CELEBRATING', 'TRAVELLING', 'AT_DOOR', 'SAVED'];
+  it('P3: no completion is accepted while entering, travelling, celebrating, at the door, in setup, calibrating, in Bloom or saved (Req 1.4)', () => {
+    const closed: readonly Phase[] = ['SETUP', 'CALIBRATING', 'ENTERING', 'CELEBRATING', 'TRAVELLING', 'AT_DOOR', 'BLOOM', 'SAVED'];
     fc.assert(
       fc.property(genScript, genStage, (script, stage) => {
         const problems: string[] = [];
@@ -246,7 +249,7 @@ describe('session machine properties (machine.properties.test.ts)', () => {
     );
   });
 
-  it('P6: targets are active only in PLAYING, BLOOM or AT_DOOR, after travel has arrived (Req 2.7)', () => {
+  it('P6: targets are active only in PLAYING, BLOOM, SAVED or AT_DOOR, after travel has arrived (Req 2.7)', () => {
     fc.assert(
       fc.property(genScript, (script) => {
         const problems: string[] = [];
@@ -254,7 +257,7 @@ describe('session machine properties (machine.properties.test.ts)', () => {
         script.forEach((step, i) => {
           s = stepSession(s, resolve(s, step), inputOf(step)).state;
           if (targetsActive(s)) {
-            if (s.phase !== 'PLAYING' && s.phase !== 'BLOOM' && s.phase !== 'AT_DOOR') problems.push(`step ${i}: targets active in ${s.phase}`);
+            if (s.phase !== 'PLAYING' && s.phase !== 'BLOOM' && s.phase !== 'SAVED' && s.phase !== 'AT_DOOR') problems.push(`step ${i}: targets active in ${s.phase}`);
             if (s.travel !== null && s.travel.phase !== 'arrived') problems.push(`step ${i}: targets active while travel is ${s.travel.phase}`);
           }
           if (s.phase === 'TRAVELLING' && targetsActive(s)) problems.push(`step ${i}: targets active while travelling`);
@@ -357,6 +360,7 @@ describe('session machine properties (machine.properties.test.ts)', () => {
         feed({ kind: 'calibrated' });
         while (s.phase !== 'SAVED' && steps < stepBound) {
           if (s.phase === 'AT_DOOR') feed({ kind: 'doorOpened' });
+          else if (s.phase === 'BLOOM' && targetsActive(s)) feed({ kind: 'gardenSaved' });
           else feed(targetsActive(s) && s.stage !== null ? { kind: 'stageCompleted', stage: s.stage } : null);
         }
         if (s.phase !== 'SAVED') problems.push(`not SAVED after ${steps} steps (bound ${stepBound}), phase ${s.phase}`);
@@ -365,6 +369,35 @@ describe('session machine properties (machine.properties.test.ts)', () => {
         expect(problems).toEqual([]);
       }),
       { numRuns: DRIVER_RUNS },
+    );
+  });
+
+  it('P10: gardenSaved moves BLOOM to SAVED at most once per run, a refusal changes nothing, and SAVED keeps bloom (bloom-garden Req 7.1 to 7.3)', () => {
+    fc.assert(
+      fc.property(genScript, genSuspension, (script, suspension) => {
+        const problems: string[] = [];
+        let s = createSession(TEST_SEGMENTS);
+        let intoSaved = 0;
+        script.forEach((step, i) => {
+          const r = stepSession(s, resolve(s, step), inputOf(step));
+          if (s.phase !== 'SAVED' && r.state.phase === 'SAVED') intoSaved += 1;
+          if (r.state.phase === 'SAVED' && r.state.stage !== 'bloom') problems.push(`step ${i}: SAVED without bloom`);
+          s = r.state;
+        });
+        if (intoSaved > 1) problems.push(`SAVED entered ${intoSaved} times`);
+        const before = s;
+        const r = stepSession(before, { kind: 'gardenSaved' }, { dtMs: 0, motion: 'full', suspension });
+        if (before.phase === 'BLOOM' && r.state.phase !== 'SAVED') problems.push('a save in BLOOM did not reach SAVED');
+        if (before.phase === 'SAVED' && (JSON.stringify(r.state) !== JSON.stringify(before) || r.effects.length > 0)) {
+          problems.push('a save in SAVED changed something');
+        }
+        if (before.phase !== 'BLOOM' && before.phase !== 'SAVED') {
+          if (!r.effects.some((e) => e.kind === 'ignored' && e.reason === 'phase')) problems.push(`no phase refusal in ${before.phase}`);
+          if (JSON.stringify(r.state) !== JSON.stringify(before)) problems.push('a refused save changed the state');
+        }
+        expect(problems).toEqual([]);
+      }),
+      { numRuns: RUNS },
     );
   });
 

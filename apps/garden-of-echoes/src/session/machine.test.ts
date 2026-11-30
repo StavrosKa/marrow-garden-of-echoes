@@ -370,18 +370,43 @@ describe('session machine (machine.test.ts)', () => {
     }
   });
 
-  it('bloom completion moves to SAVED, and endCardShown changes nothing (Req 9.3)', () => {
+  it('bloom-garden 7.2: the first gardenSaved moves BLOOM to SAVED, a second one stays', () => {
     const bloom = run(fresh(), { kind: 'startAt', stage: 'bloom' }).state;
     expect(bloom.phase).toBe('BLOOM');
-    const saved = run(bloom, complete('bloom'));
+    const saved = run(bloom, { kind: 'gardenSaved' });
     expect(saved.state.phase).toBe('SAVED');
-    expect(saved.state.stage).toBeNull();
     expect(saved.state.done).toEqual(['bloom']);
-    expect(saved.effects).toEqual([{ kind: 'rewardStarted', stage: 'bloom' }]);
-    const shown = run(saved.state, { kind: 'endCardShown' });
-    expect(shown.state).toEqual(saved.state);
-    expect(shown.effects).toEqual([]);
-    expect(run(lanternPlaying(), { kind: 'endCardShown' }).effects).toEqual([{ kind: 'ignored', reason: 'phase' }]);
+    expect(saved.effects).toEqual([]);
+    const again = run(saved.state, { kind: 'gardenSaved' });
+    expect(again.state).toEqual(saved.state);
+    expect(again.effects).toEqual([]);
+  });
+
+  it('bloom-garden 7.3: SAVED keeps bloom and its targets active', () => {
+    const saved = run(run(fresh(), { kind: 'startAt', stage: 'bloom' }).state, { kind: 'gardenSaved' }).state;
+    expect(saved.stage).toBe('bloom');
+    expect(targetsActive(saved)).toBe(true);
+  });
+
+  it('bloom-garden 7.4: Bloom never completes by stageCompleted', () => {
+    const bloom = run(fresh(), { kind: 'startAt', stage: 'bloom' }).state;
+    const r = run(bloom, complete('bloom'));
+    expect(r.state).toEqual(bloom);
+    expect(r.effects).toEqual([{ kind: 'ignored', reason: 'phase' }]);
+  });
+
+  it('bloom-garden 7.2: gardenSaved outside Bloom is refused', () => {
+    for (const s of [fresh(), lanternPlaying(), atDoor('full')]) {
+      const r = run(s, { kind: 'gardenSaved' });
+      expect(r.state).toEqual(s);
+      expect(r.effects).toEqual([{ kind: 'ignored', reason: 'phase' }]);
+    }
+  });
+
+  it('bloom-garden 7.2: a save during a suspension is still accepted, because the write has happened', () => {
+    const bloom = run(fresh(), { kind: 'startAt', stage: 'bloom' }).state;
+    const r = stepSession(bloom, { kind: 'gardenSaved' }, { dtMs: 0, motion: 'full', suspension: { paused: true, holdActive: false } });
+    expect(r.state.phase).toBe('SAVED');
   });
 
   it('a scripted run reaches SAVED through all four stages (Req 1.2)', () => {
@@ -407,7 +432,7 @@ describe('session machine (machine.test.ts)', () => {
     s = step(s, null, input(REWARD));
     s = step(s, null, input(DUR('doorGarden')));
     expect(s.phase).toBe('BLOOM');
-    s = step(s, complete('bloom'), input(0));
+    s = step(s, { kind: 'gardenSaved' }, input(0));
     expect(s.phase).toBe('SAVED');
     const activated = all.flatMap((e) => (e.kind === 'stageActivated' ? [e.stage] : []));
     expect(activated).toEqual(['lantern-glade', 'whisper-glade', 'whisper-hall', 'bloom']);
