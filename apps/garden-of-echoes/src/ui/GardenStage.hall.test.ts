@@ -69,11 +69,12 @@ describe('the head scale of the stage (GardenStage.tsx, hall-level requirement 3
 });
 
 describe('the lines the stage shows in the hall (requirements 1.1, 6.3, 7.1, 12)', () => {
-  it('1.1: the door line shows at the door, and the stage asks for it before anything else', () => {
+  it('1.1: the door line shows at the door, and it is a required line', () => {
     const state = atDoor();
     expect(instructionKeyOf(state)).toBe('hall.door');
     expect(GARDEN_COPY.hall.door).toBe('Hold your light on the door.');
-    expect(requiredLineOf(state)).toBeNull();
+    // The line is required in front of the door, so the quiet hint never replaces it (Req 15.3) and the player reads it.
+    expect(requiredLineOf(state)).toBe('hall.door');
   });
 
   it('6.3: "Watch." shows in the playback, and the line is required while the stage is in play', () => {

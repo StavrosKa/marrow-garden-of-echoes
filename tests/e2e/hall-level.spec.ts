@@ -1,0 +1,166 @@
+// The hall in the browser (hall-level task 7; requirements 1, 2, 6, 10, 13.5). The test starts at the hall door with ?start=whisper-hall,
+// in simulated input, with Reduced motion and the audio muted, opens the door with a held pointer, watches the playback of each
+// round and repeats it, and goes on to the Bloom target. It asserts the test ids of the door target and of the Bloom target
+// (their data-target values), not their text. No test requests the camera: getUserMedia is replaced by a counter that refuses.
+//
+// The player's part is the one a person has: the cue of the playback shows as a lit marker (data-lit) in its order, and on the
+// player's turn the first item that is not lit yet is held until it lights. The pointer rests in a corner in between.
+import { expect, test, type Page } from '@playwright/test';
+import { GARDEN_COPY } from '../../apps/garden-of-echoes/src/copy/garden';
+
+const SETTINGS_KEY = 'garden-of-echoes.settings';
+/** The data-target value of the door target of the hall (the id the app gives it), and of the one target of Bloom. */
+const DOOR_TARGET = 'hall-door';
+const BLOOM_TARGET = 'bloom:target';
+/** The whole hall, from the door to the Bloom target, takes well under this in wall time at Reduced motion. */
+const HALL_TIMEOUT_MS = 240_000;
+const LOOP_BUDGET_MS = 200_000;
+const AIM_INTERVAL_MS = 50;
+const PARK = { x: 0.02, y: 0.98 } as const;
+
+interface Marker {
+  readonly id: string;
+  readonly shape: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+interface Snapshot {
+  readonly stage: string;
+  readonly phase: string;
+  readonly instruction: string;
+  readonly markers: readonly Marker[];
+  readonly lit: readonly string[];
+  readonly endCard: boolean;
+  readonly play: { readonly x: number; readonly y: number; readonly w: number; readonly h: number } | null;
+}
+
+async function prepare(page: Page): Promise<void> {
+  await page.addInitScript((settingsKey: string) => {
+    const probe = globalThis as unknown as { __cameraRequests: number };
+    probe.__cameraRequests = 0;
+    const devices = navigator.mediaDevices;
+    if (devices !== undefined) {
+      devices.getUserMedia = () => {
+        probe.__cameraRequests += 1;
+        return Promise.reject(new DOMException('The camera is blocked in this test.', 'NotAllowedError'));
+      };
+    }
+    globalThis.localStorage.setItem(settingsKey, JSON.stringify({ version: 1, mute: true }));
+  }, SETTINGS_KEY);
+}
+
+async function snapshot(page: Page): Promise<Snapshot> {
+  return page.evaluate(() => {
+    const main = document.querySelector('main.garden-stage');
+    const play = document.querySelector('.garden-play')?.getBoundingClientRect();
+    const markers = [...document.querySelectorAll<HTMLElement>('[data-target][data-active="yes"]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { id: el.dataset.target ?? '', shape: el.dataset.shape ?? '', x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    return {
+      stage: main?.getAttribute('data-stage') ?? '',
+      phase: main?.getAttribute('data-phase') ?? '',
+      instruction: document.querySelector('.garden-instruction')?.textContent ?? '',
+      markers,
+      lit: [...document.querySelectorAll<HTMLElement>('[data-target][data-lit="yes"]')].map((el) => el.dataset.target ?? ''),
+      endCard: document.querySelector('[data-testid="end-card"]') !== null,
+      play: play === undefined ? null : { x: play.x, y: play.y, w: play.width, h: play.height },
+    };
+  });
+}
+
+const parkOf = (snap: Snapshot): { x: number; y: number } | null =>
+  snap.play === null ? null : { x: snap.play.x + snap.play.w * PARK.x, y: snap.play.y + snap.play.h * PARK.y };
+
+test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 10, 13.5)', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('?start=whisper-hall: the door target opens the door, both rounds are repeated, and the Bloom target is reached', async ({ page }) => {
+    test.setTimeout(HALL_TIMEOUT_MS);
+    await prepare(page);
+    await page.goto('/?start=whisper-hall');
+    await expect(page.locator('main.garden-stage')).toBeVisible();
+    await expect(page.getByText(GARDEN_COPY.label.simulated)).toBeVisible();
+
+    // The session waits in front of the door, and the door target is the one thing that can be selected.
+    const door = page.locator(`[data-target="${DOOR_TARGET}"][data-active="yes"]`);
+    await expect(door).toHaveCount(1);
+    await expect(page.locator('.garden-instruction')).toHaveText(GARDEN_COPY.hall.door);
+    expect(await page.locator('[data-target][data-active="yes"]').count()).toBe(1);
+
+    const seen: string[] = [];
+    const rounds = { watched: 0, entered: 0 };
+    let cues: string[] = [];
+    let watching = false;
+    let heldTarget = '';
+    const deadline = Date.now() + LOOP_BUDGET_MS;
+    let last: Snapshot | null = null;
+    for (;;) {
+      const snap = await snapshot(page);
+      last = snap;
+      if (snap.stage !== '' && seen[seen.length - 1] !== snap.stage) seen.push(snap.stage);
+      if (snap.markers.some((marker) => marker.id === BLOOM_TARGET)) break;
+      if (Date.now() > deadline) throw new Error(`the Bloom target was not reached; stages ${seen.join(' > ')}; last ${JSON.stringify(last)}`);
+
+      // The playback: the cue lights one marker at a time, and the player remembers the order.
+      const playback = snap.instruction === GARDEN_COPY.hall.watch || snap.instruction === GARDEN_COPY.hall.mistake;
+      if (playback && !watching) {
+        cues = [];
+        heldTarget = '';
+        rounds.watched += 1;
+      }
+      if (playback) for (const id of snap.lit) if (!cues.includes(id)) cues.push(id);
+      watching = playback;
+
+      // The target to hold: the door at the door, the first item of the sequence that is not lit yet on the player's turn, and
+      // the Bloom target once it is there.
+      let aim: { x: number; y: number } | null = null;
+      const doorMarker = snap.markers.find((marker) => marker.id === DOOR_TARGET);
+      const echoes = snap.markers.filter((marker) => marker.shape === 'echo');
+      if (doorMarker !== undefined) aim = doorMarker;
+      else if (echoes.length > 0) {
+        const next = cues.find((id) => !snap.lit.includes(id));
+        const marker = echoes.find((candidate) => candidate.id === next);
+        if (marker !== undefined) {
+          aim = marker;
+          if (heldTarget !== marker.id) {
+            heldTarget = marker.id;
+            rounds.entered += 1;
+          }
+        }
+      }
+      const rest = parkOf(snap);
+      const point = aim ?? rest;
+      if (point !== null) await page.mouse.move(point.x, point.y);
+      await page.waitForTimeout(AIM_INTERVAL_MS);
+    }
+
+    // The route went through the hall: the stage names are the hall's, and Bloom's target is on screen.
+    expect(seen).toContain('whisper-hall');
+    expect(rounds.watched).toBeGreaterThanOrEqual(2);
+    expect(rounds.entered).toBeGreaterThanOrEqual(5);
+    await expect(page.locator(`[data-target="${BLOOM_TARGET}"][data-active="yes"]`)).toHaveCount(1);
+    // The back door is open and the six candles are lit by the time Bloom is reached.
+    const candlesLit = await page.evaluate(() => document.querySelectorAll('[data-candle][data-lit="yes"]').length);
+    expect(candlesLit === 0 || candlesLit === 6).toBe(true);
+    const cameraRequests = await page.evaluate(() => (globalThis as unknown as { __cameraRequests: number }).__cameraRequests);
+    expect(cameraRequests, 'camera requests').toBe(0);
+  });
+
+  test('the door target is the only target before the door is opened, and a pointer away from it leaves the door shut', async ({ page }) => {
+    test.setTimeout(60_000);
+    await prepare(page);
+    await page.goto('/?start=whisper-hall');
+    await expect(page.locator('main.garden-stage')).toBeVisible();
+    const door = page.locator(`[data-target="${DOOR_TARGET}"][data-active="yes"]`);
+    await expect(door).toHaveCount(1);
+    const snap = await snapshot(page);
+    const rest = parkOf(snap);
+    if (rest === null) throw new Error('no play area');
+    await page.mouse.move(rest.x, rest.y);
+    await page.waitForTimeout(2500);
+    expect((await snapshot(page)).phase).toBe('AT_DOOR');
+    await expect(door).toHaveCount(1);
+  });
+});

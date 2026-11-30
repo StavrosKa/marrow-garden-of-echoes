@@ -218,12 +218,12 @@ function motionNow(): MotionLevel {
 
 /**
  * The copy key of the instruction the player must act on now, or null (Req 15.3). An instruction is pending while the
- * session is entering a stage, playing it, or in Bloom. Travel, celebration and the end card have none, so the quiet hint
+ * session is entering a stage, playing it, in front of the hall door, or in Bloom. Travel, celebration and the end card have none, so the quiet hint
  * may show then.
  */
 export function requiredLineOf(state: GardenState): string | null {
   const phase = state.session.phase;
-  if (phase !== 'ENTERING' && phase !== 'PLAYING' && phase !== 'BLOOM') return null;
+  if (phase !== 'ENTERING' && phase !== 'PLAYING' && phase !== 'BLOOM' && phase !== 'AT_DOOR') return null;
   return instructionKeyOf(state);
 }
 
