@@ -32,7 +32,7 @@ Rules: one commit per task, with a journal entry naming the tool (Claude Code, O
   - Verification: typecheck, lint, test. The game reaches Bloom; the controls are plain markers until task 5.
   - _Requirements: 1.1, 1.5 to 1.8, 2.3, 2.6, 3.1, 3.2, 3.4, 3.5, 10.3_
 
-- [ ] 5. The Bloom scene and the UI (stop after plan)
+- [x] 5. The Bloom scene and the UI (stop after plan)
   - 5.1 `scene/spriteSlot.ts` and the registry: `bloom-backdrop`, `bloom-ground` placeholders. `scene/bloomLayers.ts` (section 8.1) with its layer test.
   - 5.2 `ui/BloomLayer.tsx` (section 8.2): area patch, plants with growth (Full, Gentle, Reduced), open stroke, test hooks. Component tests for growth by motion level.
   - 5.3 `ui/GardenStage.tsx`: the Bloom scene, the overlay, the save flow (section 8.4) with `aria-live`, the control shape marks, keyboard controls and the Stop/Finish button (section 8.3), "Draw a line" if the owner approves it. Remove `EndCard`.

@@ -15,6 +15,17 @@ export interface KeyTarget {
 
 const ECHO_NAMES: readonly GardenCopyKey[] = ['hall.keyEchoFirst', 'hall.keyEchoSecond', 'hall.keyEchoThird'];
 
+/** The names of the Bloom controls (bloom-garden Req 10.1, design section 9). */
+const BLOOM_NAMES: Readonly<Record<string, GardenCopyKey>> = {
+  draw: 'bloom.keyDraw',
+  stop: 'bloom.keyStop',
+  undo: 'bloom.keyUndo',
+  reset: 'bloom.keyReset',
+  save: 'bloom.keySave',
+  resetKeep: 'bloom.keyKeep',
+  resetClear: 'bloom.keyClear',
+};
+
 /** The buttons for these targets in a fixed order: the door, the echo objects by their place, then the replay target. */
 export function keyTargetsOf(targets: readonly DrawnTarget[]): KeyTarget[] {
   const out: KeyTarget[] = [];
@@ -26,6 +37,11 @@ export function keyTargetsOf(targets: readonly DrawnTarget[]): KeyTarget[] {
   }
   const replay = targets.find((target) => target.shape === 'replay' && target.centre !== null);
   if (replay !== undefined) out.push({ id: replay.id, nameKey: 'hall.replay', active: replay.active });
+  // The Bloom controls, by their place: Draw or Stop, Undo or "Keep it", Reset, Save or "Clear it" (bloom-garden Req 10.1).
+  for (const target of targets.filter((candidate) => candidate.id.startsWith('bloom:') && candidate.centre !== null).sort((a, b) => a.index - b.index)) {
+    const nameKey = BLOOM_NAMES[target.shape];
+    if (nameKey !== undefined) out.push({ id: target.id, nameKey, active: target.active });
+  }
   return out;
 }
 

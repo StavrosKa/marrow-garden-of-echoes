@@ -511,6 +511,9 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
         accepted = true;
       }
       if (effect.kind === 'pathChosen') accepted = true;
+      // "Save my garden": the simulator's store always takes the write and reads it back, so gardenSaved follows in the next
+      // step, as the UI sends it (bloom-garden design section 8.4).
+      if (effect.kind === 'bloom' && effect.event.kind === 'saveRequested') pending = { kind: 'gardenSaved' };
       if (effect.kind !== 'session') continue;
       const sessionEffect = effect.effect;
       if (sessionEffect.kind === 'stageActivated') {

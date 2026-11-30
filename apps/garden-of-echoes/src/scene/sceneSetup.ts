@@ -14,6 +14,7 @@ import { whisperSceneKey, whisperSceneTargets } from '../stages/whisper-glade/sc
 import { colourNumber, theme, type ThemeToken } from '../ui/theme';
 import { FOREST_LAYERS, WHISPER_LAYERS } from './forestLayers';
 import { HALL_BANDS, HALL_LAYERS } from './hallLayers';
+import { BLOOM_BANDS, BLOOM_LAYERS } from './bloomLayers';
 import type { ArtName } from './artRegistry';
 import { artOf } from './artStore';
 import { spriteSlot, type SpriteName } from './spriteSlot';
@@ -84,7 +85,7 @@ export const COVER_TOKEN: ThemeToken = 'grey0';
  * The backdrop of the scene: the Lantern Glade forest, the Whisper Glade (Req 2.4), or the inside of the hall (hall-level Req 3).
  * Each has its own layers.
  */
-export type Backdrop = 'lantern' | 'whisper' | 'hall';
+export type Backdrop = 'lantern' | 'whisper' | 'hall' | 'bloom';
 
 /** The indexes of journey A and of the two doors in the route, the travels the backdrop switches belong to. */
 const JOURNEY_A_STEP = ROUTE.findIndex((step) => step.kind === 'travel' && step.journey === 'journeyA');
@@ -100,8 +101,10 @@ export function backdropOf(session: SessionState, motion: MotionLevel, current: 
   // The hall (hall-level Req 2, 10): inside from the arrival of the door travel (in Reduced motion, from the plateau of its
   // cross-fade) until the garden is reached (in Reduced motion, from the plateau of the cross-fade out).
   const covered = (step: number): boolean => session.phase === 'TRAVELLING' && session.step === step && (session.travel?.cover ?? 0) >= 1;
-  if (session.stage === 'bloom') return 'whisper';
-  if (current === 'hall') return motion === 'reduced' && covered(DOOR_GARDEN_STEP) ? 'whisper' : 'hall';
+  // Bloom has its own garden (bloom-garden Req 1.1 to 1.3): from the arrival of the garden threshold, in Reduced motion from the
+  // plateau of its cross-fade. It never switches back.
+  if (current === 'bloom' || session.stage === 'bloom') return 'bloom';
+  if (current === 'hall') return motion === 'reduced' && covered(DOOR_GARDEN_STEP) ? 'bloom' : 'hall';
   if (session.stage === 'whisper-hall' || (motion === 'reduced' && covered(DOOR_HALL_STEP))) return 'hall';
   if (current === 'whisper') return 'whisper';
   if (session.stage === 'whisper-glade') return 'whisper';
@@ -232,6 +235,7 @@ const SCENES: Readonly<Record<Backdrop, { readonly table: readonly LayerTableEnt
   lantern: { table: FOREST_LAYERS, bands: FOREST_BANDS },
   whisper: { table: WHISPER_LAYERS, bands: WHISPER_BANDS },
   hall: { table: HALL_LAYERS, bands: HALL_BANDS },
+  bloom: { table: BLOOM_LAYERS, bands: BLOOM_BANDS },
 };
 
 /** The placeholder shapes of one layer: the slot drawable of each band whose image has not loaded, moved to its bounds. */

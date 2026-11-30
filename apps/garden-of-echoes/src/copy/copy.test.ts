@@ -22,10 +22,10 @@ const MAX_INSTRUCTION_WORDS = 8;
 const COPY_MAX_WORDS = 8;
 // The Requirement 14 table of garden-level (14.4) has 34 keys. Hall-level removes hall.target and adds the five rows of its
 // Requirement 12 table (five lines, and five more names of the keyboard buttons, Req 14.3), so the garden copy holds exactly
-// these 43 keys. Bloom-garden removes bloom.target and adds the 17 rows of its design section 9 table: 59 keys.
+// these 43 keys. Bloom-garden removes bloom.target and end.card and adds the 18 rows of its design section 9 table: 59 keys.
 const REQUIREMENT_14_ROWS = 59;
 const REMOVED_BY_HALL_LEVEL = ['hall.target'];
-const REMOVED_BY_BLOOM_GARDEN = ['bloom.target'];
+const REMOVED_BY_BLOOM_GARDEN = ['bloom.target', 'end.card'];
 // Strings of gardenMarrowCopy: MarrowCopy has 50 string fields (design 2.11).
 const MARROW_COPY_STRINGS = 50;
 // The camera explanation may run longer (Req 14.2). camera.explanation in marrow/react is the same text.

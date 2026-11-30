@@ -92,3 +92,19 @@ describe('the keyboard buttons of the hall (keyboardTargets.ts, Req 14.3)', () =
 function keyTargetsOfState(state: GardenState) {
   return keyTargetsOf(targetsOf(state));
 }
+
+describe('the keyboard buttons of Bloom (keyboardTargets.ts, bloom-garden Req 10.1)', () => {
+  const bloomIn = (): GardenState => stepGarden(env, createGarden(segments), { ...frame([]), event: { kind: 'startAt', stage: 'bloom' } }).state;
+
+  it('10.1: the Bloom controls have buttons in a fixed order, named from the copy', () => {
+    const keys = keyTargetsOfState(bloomIn());
+    expect(keys.map((key) => key.id)).toEqual(['bloom:draw', 'bloom:save']);
+    expect(keys.map((key) => key.nameKey)).toEqual(['bloom.keyDraw', 'bloom.keySave']);
+    for (const key of keys) expect(hasCopyKey(key.nameKey)).toBe(true);
+  });
+
+  it('10.1: a held key on Draw starts drawing, by the usual dwell', () => {
+    const drawing = holdUntil(bloomIn(), 'bloom:draw', (s) => s.stage?.kind === 'bloom' && s.stage.rule.mode === 'drawing');
+    expect(drawing.stage?.kind === 'bloom' ? drawing.stage.rule.mode : null).toBe('drawing');
+  });
+});

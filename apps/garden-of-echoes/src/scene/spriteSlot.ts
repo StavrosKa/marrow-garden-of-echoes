@@ -36,6 +36,8 @@ export const SPRITE_NAMES = [
   'hall-drape-right',
   'hall-backdoor-frame',
   'hall-backdoor-leaf',
+  'bloom-backdrop',
+  'bloom-ground',
 ] as const;
 
 export type SpriteName = (typeof SPRITE_NAMES)[number];
@@ -48,7 +50,10 @@ export interface SpriteSlot {
   readonly image?: ArtImage;
 }
 
-/** The colour of each placeholder. Only the grey ramp and lanternWarm are used before the final art pass. */
+/**
+ * The colour of each placeholder. Only the grey ramp and lanternWarm are used before the final art pass, except Bloom, which
+ * is fully coloured (bloom-garden Req 1.2): its sky is night3 and its ground foliage.
+ */
 const COLOUR: Readonly<Record<SpriteName, ThemeToken>> = {
   'lantern-unlit': 'grey6',
   'lantern-lit': 'lanternWarm',
@@ -78,6 +83,8 @@ const COLOUR: Readonly<Record<SpriteName, ThemeToken>> = {
   'hall-drape-right': 'grey1',
   'hall-backdoor-frame': 'grey4',
   'hall-backdoor-leaf': 'grey2',
+  'bloom-backdrop': 'night3',
+  'bloom-ground': 'foliage',
 };
 
 /** The shape of each placeholder: a lantern is a rounded body, and a door is a plain frame. */
@@ -110,6 +117,8 @@ const KIND: Readonly<Record<SpriteName, ShapeSpec['kind']>> = {
   'hall-drape-right': 'rect',
   'hall-backdoor-frame': 'roundRect',
   'hall-backdoor-leaf': 'roundRect',
+  'bloom-backdrop': 'rect',
+  'bloom-ground': 'rect',
 };
 
 /**

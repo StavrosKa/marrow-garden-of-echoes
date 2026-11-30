@@ -98,7 +98,8 @@ async function snapshot(page: Page): Promise<Snapshot> {
       stage: main?.getAttribute('data-stage') ?? '',
       instruction: document.querySelector('.garden-instruction')?.textContent ?? '',
       markers,
-      endCard: document.querySelector('[data-testid="end-card"]') !== null,
+      // The route ends in a saved garden (bloom-garden Req 7.2, 9.5); the end card is gone.
+      endCard: document.querySelector('main.garden-stage[data-phase="SAVED"]') !== null,
       paused: document.querySelector('[role="dialog"]') !== null,
       play: box === undefined ? null : { x: box.x, y: box.y, w: box.width, h: box.height },
     };
@@ -184,7 +185,8 @@ test.describe('Home to the end card in simulated input (requirements 9.3, 18.5, 
 
     const seen = await playToEndCard(page);
 
-    await expect(page.getByTestId('end-card')).toBeVisible();
+    await expect(page.locator('main.garden-stage')).toHaveAttribute('data-phase', 'SAVED');
+    await expect(page.locator('.garden-instruction')).toHaveText(GARDEN_COPY.bloom.saved);
     expect(seen).toEqual([...ROUTE]);
     expect(await cameraRequests(page), 'camera requests').toBe(0);
   });

@@ -38,6 +38,11 @@ import { APP_SESSION_TUNING, headScaleOf } from '../session/tuning';
 import { HALL_TUNING } from '../stages/whisper-hall/tuning';
 import { createLighting, withCandlesLit, withRoomWarmed, type HallLighting } from '../stages/whisper-hall/lighting';
 import { hallDecorOf } from './hallDecor';
+import { bloomMarkItems, bloomPictureOf, paintSvg } from './bloomDecor';
+import { browserGardenStore, loadGarden, saveGarden, type GardenStore } from '../stages/bloom/gardenStore';
+import type { ControlId } from '../stages/bloom/rules';
+import type { GardenCopyKey } from '../copy/garden';
+import type { SessionEvent } from '../session/machine';
 import { isPressKey, keyPointerOf, keyTargetsOf } from './keyboardTargets';
 import { loadLanternGlade } from '../stages/lantern-glade/content';
 import lanternJson from '../stages/lantern-glade/content.json';
@@ -74,7 +79,6 @@ import type { StageId, TitleId } from '../session/stageOrder';
 import { SIMULATED_WRISTS, wholeFrameReach } from '../session/wholeFrame';
 import { browserFrames } from './frames';
 import { textOf } from './copyLookup';
-import { EndCard } from './EndCard';
 import { motionAt } from './motion';
 import { InstructionLine } from './InstructionLine';
 import { PauseScreen } from './PauseScreen';
@@ -230,12 +234,12 @@ function motionNow(): MotionLevel {
 
 /**
  * The copy key of the instruction the player must act on now, or null (Req 15.3). An instruction is pending while the
- * session is entering a stage, playing it, in front of the hall door, or in Bloom. Travel, celebration and the end card have none, so the quiet hint
- * may show then.
+ * session is entering a stage, playing it, in front of the hall door, or in Bloom, saved or not (bloom-garden Req 7.3).
+ * Travel and celebration have none, so the quiet hint may show then.
  */
 export function requiredLineOf(state: GardenState): string | null {
   const phase = state.session.phase;
-  if (phase !== 'ENTERING' && phase !== 'PLAYING' && phase !== 'BLOOM' && phase !== 'AT_DOOR') return null;
+  if (phase !== 'ENTERING' && phase !== 'PLAYING' && phase !== 'BLOOM' && phase !== 'SAVED' && phase !== 'AT_DOOR') return null;
   return instructionKeyOf(state);
 }
 
@@ -313,6 +317,8 @@ export interface GardenStageProps {
   readonly onTryWithout?: () => void;
   /** Pause's Recalibrate in camera mode: calibration runs again, and the stage starts over (13.3). */
   readonly onRecalibrate?: () => void;
+  /** Where the garden is kept (bloom-garden design section 5.2). Left out, the browser's localStorage. */
+  readonly gardenStore?: GardenStore;
 }
 
 export function GardenStage(props: GardenStageProps): ReactElement {
@@ -358,6 +364,14 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   // The decoration of the hall, painted into this layer in both modes (hall-level design 2.9), and the light it follows.
   const decorRef = useRef<HTMLDivElement>(null);
   const lightingRef = useRef<HallLighting>(createLighting(0));
+  // Bloom (bloom-garden design section 8): the picture of the plants, the keys that act at once, the event that a save sends on
+  // the next frame, and the line a save leaves until the next action.
+  const bloomSvgRef = useRef<SVGSVGElement>(null);
+  const keyControlsRef = useRef<ControlId[]>([]);
+  const keyLineRef = useRef(false);
+  const pendingEventRef = useRef<SessionEvent | null>(null);
+  const bloomLineRef = useRef<GardenCopyKey | null>(null);
+  const storeRef = useRef<GardenStore>(props.gardenStore ?? browserGardenStore());
   // The tracking overlay shows while the camera's hold has shown it (Req 18.4, 23.7). It is state, so it changes rarely.
   const [trackingLost, setTrackingLost] = useState(false);
   const audioRef = useRef<GardenAudio | null>(null);
@@ -367,8 +381,12 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   useEffect(() => {
     const area = playRef.current;
     if (area === null) return undefined;
-    const env = environment(calibratedRef.current);
+    // The saved garden is loaded once for the run, and Bloom starts with it (bloom-garden Req 8.3, 9.1).
+    const saved = loadGarden(storeRef.current);
+    const env: GardenEnv = saved === null ? environment(calibratedRef.current) : { ...environment(calibratedRef.current), garden: saved };
     envRef.current = env;
+    pendingEventRef.current = null;
+    bloomLineRef.current = null;
     const segments = loadSegments(segmentsJson);
     gameRef.current = createGarden(segments, randomSeed());
     const audio = createGardenAudio(createTonePlayer(() => new AudioContext()));
@@ -401,7 +419,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     // The head view of the simulated pointer (marrow's head view, Req 6.7). It is reset with each play.
     let headState = createHeadView();
     /** The backdrop the scene should show. It moves once, from the lantern forest to the Whisper Glade (Req 2.4). */
-    let wanted: Backdrop = stage === 'lantern-glade' ? 'lantern' : 'whisper';
+    let wanted: Backdrop = stage === 'lantern-glade' ? 'lantern' : stage === 'bloom' ? 'bloom' : 'whisper';
 
     const frameTargets = (state: GardenState) => drawnTargetsOf(state, env.reach.frame, state.view.interaction);
     const tick = (now: number): void => {
@@ -458,8 +476,17 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       headState = headStep.state;
       const motion = motionAt(settings);
       const holdActive = cameraStep?.holdActive ?? false;
+      // A save that was read back sends gardenSaved in the next frame (bloom-garden design section 8.4).
+      const pending = pendingEventRef.current;
+      pendingEventRef.current = null;
+      const keyControls = keyControlsRef.current;
+      keyControlsRef.current = [];
+      const keyLine = keyLineRef.current;
+      keyLineRef.current = false;
       const frameInput: GardenFrame = {
-        event: first ? { kind: 'startAt', stage } : null,
+        event: first ? { kind: 'startAt', stage } : pending,
+        keyControls,
+        keyLine,
         presenceDt: clocks.presenceDt,
         sessionDt: clocks.sessionDt,
         motion,
@@ -499,6 +526,17 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           titleRef.current = { title: effect.effect.title, timerMs: APP_SESSION_TUNING.entryTitleMs };
         }
         if (effect.kind === 'help' && effect.output.kind === 'offerHelp') offerRef.current = true;
+        // "Save my garden": write, read back, and only then say "Saved" and move the session (bloom-garden Req 6.2, 6.3).
+        if (effect.kind === 'bloom') {
+          if (effect.event.kind === 'saveRequested' && step.state.stage?.kind === 'bloom') {
+            const result = saveGarden(storeRef.current, step.state.stage.rule.garden);
+            bloomLineRef.current = result === 'saved' ? 'bloom.saved' : 'bloom.unavailable';
+            if (result === 'saved') pendingEventRef.current = { kind: 'gardenSaved' };
+          } else {
+            // The save line stays until the next action in the garden.
+            bloomLineRef.current = null;
+          }
+        }
         if (effect.kind === 'attention' && effect.event.kind === 'presentationCompleted') offerRef.current = false;
       }
       // The title's time runs on the session clock, so a pause holds it (Req 9.4, art-and-motion.md).
@@ -525,9 +563,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       // The doors, the candles, the warmth and the marks of the echo objects, in the DOM, in both modes (hall-level design 2.9).
       const decor = decorRef.current;
       if (decor !== null) {
-        paintLayer(
-          decor,
-          hallDecorOf({
+        paintLayer(decor, [
+          ...hallDecorOf({
             state: step.state,
             frame: env.reach.frame,
             content: env.content.hall,
@@ -535,8 +572,12 @@ export function GardenStage(props: GardenStageProps): ReactElement {
             sessionMs: sessionClockRef.current,
             motion: frameInput.motion,
           }),
-        );
+          ...bloomMarkItems(step.state, env.reach.frame),
+        ]);
       }
+      // The drawing area, the plants and the open stroke of Bloom (bloom-garden design section 8.2).
+      const bloomSvg = bloomSvgRef.current;
+      if (bloomSvg !== null) paintSvg(bloomSvg, bloomPictureOf({ state: step.state, frame: env.reach.frame, motion: frameInput.motion }));
       // An echo object whose cue is on shows its light on the disc as well (hall-level Req 9.4).
       if (scene !== null && step.state.stage?.kind === 'hall') {
         for (const target of frameTargets(step.state)) {
@@ -673,14 +714,15 @@ export function GardenStage(props: GardenStageProps): ReactElement {
 
   const state = gameRef.current;
   const title = titleRef.current;
-  const ended = state !== null && state.session.phase === 'SAVED';
   const inRound = state !== null && state.session.phase === 'PLAYING' && (state.stage?.kind === 'whisper' || state.stage?.kind === 'hall');
   const env = envRef.current;
   const targets = state !== null && env !== null ? drawnTargetsOf(state, env.reach.frame, state.view.interaction) : [];
   // The dwell rings sit at the markers' centres, so they follow the head view the markers follow (Req 17.15).
   const keyTargets = keyTargetsOf(targets);
   const rings = state !== null ? dwellRingsOf(state.dwell, targets) : [];
-  const required = state === null || ended ? null : requiredLineOf(state);
+  // A save's line takes the place of the instruction until the next action (bloom-garden Req 6.2, 6.3, 10.6).
+  const required = state === null ? null : (bloomLineRef.current ?? requiredLineOf(state));
+  const bloomRule = state?.stage?.kind === 'bloom' ? state.stage.rule : null;
   return (
     <main
       className="garden-stage"
@@ -712,7 +754,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         </div>
       ) : null}
       {props.camera || keyTargets.length === 0 ? null : (
-        <div className="garden-keys" role="group" aria-label={textOf('hall.keys')}>
+        <div className="garden-keys" role="group" aria-label={textOf(bloomRule !== null ? 'bloom.keys' : 'hall.keys')}>
           {keyTargets.map((key) => (
             <button
               key={key.id}
@@ -742,7 +784,29 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           ))}
         </div>
       )}
+      {bloomRule !== null && bloomRule.mode === 'drawing' ? (
+        <div className="garden-keys" role="group" aria-label={textOf('bloom.keys')}>
+          {/* Stop/Finish acts at once, by click, Enter or Space, in every input mode (bloom-garden Req 2.7). */}
+          <button type="button" className="garden-button" data-bloom-key="stop" onClick={() => keyControlsRef.current.push('stop')}>
+            {textOf('bloom.keyStop')}
+          </button>
+          {/* A keyboard player draws a seeded line (bloom-garden Req 10.2, owner decision 1 of design section 12). */}
+          {props.camera ? null : (
+            <button type="button" className="garden-button" data-bloom-key="line" onClick={() => (keyLineRef.current = true)}>
+              {textOf('bloom.keyLine')}
+            </button>
+          )}
+        </div>
+      ) : null}
       <PlayArea aspect={ASPECT} areaRef={playRef} onPointerDown={() => audioRef.current?.start({ kind: 'pointerdown' })}>
+        <svg
+          ref={bloomSvgRef}
+          className="garden-bloom"
+          viewBox={`0 0 ${ASPECT} 1`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+        />
         <div ref={decorRef} className="garden-decor" aria-hidden="true" />
         {props.camera ? null : targets.map((target) =>
           target.centre === null ? null : (
@@ -781,7 +845,6 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           />
         </MarrowCopyProvider>
       ) : null}
-      {ended ? <EndCard onExit={leave} /> : null}
       {paused ? (
         <PauseScreen
           settings={settings}

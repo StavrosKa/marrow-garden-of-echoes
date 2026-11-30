@@ -43,6 +43,8 @@ describe('sprite slots', () => {
       'hall-drape-right',
       'hall-backdoor-frame',
       'hall-backdoor-leaf',
+      'bloom-backdrop',
+      'bloom-ground',
     ]);
   });
 
@@ -63,8 +65,10 @@ describe('sprite slots', () => {
     }
   });
 
-  it('22.2: the placeholder colours are the grey ramp and lanternWarm only', () => {
-    for (const name of SPRITE_NAMES) {
+  it('22.2: the placeholder colours are the grey ramp and lanternWarm only, except fully coloured Bloom (bloom-garden Req 1.2)', () => {
+    expect(spriteSlot('bloom-backdrop').drawable[0]?.colour).toBe(colourNumber('night3'));
+    expect(spriteSlot('bloom-ground').drawable[0]?.colour).toBe(colourNumber('foliage'));
+    for (const name of SPRITE_NAMES.filter((n) => !n.startsWith('bloom-'))) {
       for (const shape of spriteSlot(name).drawable) {
         expect(ALLOWED_COLOURS.has(shape.colour), name).toBe(true);
       }

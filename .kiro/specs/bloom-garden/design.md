@@ -241,6 +241,7 @@ At app start, `loadGarden(browserGardenStore())` runs once. With a garden, Home 
 | `bloom.keyKeep` | Keep it |
 | `bloom.keyClear` | Clear it |
 | `bloom.keyLine` | Draw a line |
+| `bloom.keys` | Garden controls |
 | `home.visit` | Visit my garden |
 | `home.newJourney` | Start a new journey |
 | `home.preview` | Your saved garden |

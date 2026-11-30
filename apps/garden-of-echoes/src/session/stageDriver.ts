@@ -847,13 +847,6 @@ function complete(
   return { ...state, session: step.state };
 }
 
-/** The second temporary bridge (bloom-garden task 4, approved 2026-11-30): Save sends gardenSaved with no write, until task 5. */
-function saveBridge(state: GardenState, input: { dtMs: number; motion: MotionLevel; suspension: Suspension }, effects: GardenEffect[]): GardenState {
-  const step = stepSession(state.session, { kind: 'gardenSaved' }, input);
-  for (const effect of step.effects) effects.push({ kind: 'session', effect });
-  return { ...state, session: step.state };
-}
-
 /**
  * The attention events of one step, in order (design 3 step 8): each event is an effect, and its help events run
  * through the policy right after it. The demonstration flag follows the events (Req 5.3).
@@ -1009,8 +1002,8 @@ function gardenPointsOf(stage: BloomStage, session: SessionState, pointers: read
 /**
  * One frame of Bloom (bloom-garden design section 7.2). The dwell's selections keep their wrist; keys act at once. The
  * selected places wait for the hand to leave. Only the drawing wrist's point reaches the rule. The view lock also holds
- * while a stroke is open. "Save my garden" uses the second temporary bridge of task 4: it sends gardenSaved with no write,
- * until task 5 adds the save flow of design section 8.4.
+ * while a stroke is open. "Save my garden" only emits saveRequested: the UI saves, and sends gardenSaved after a read-back
+ * (design section 8.4).
  */
 function bloomFrame(
   env: GardenEnv,
@@ -1044,7 +1037,6 @@ function bloomFrame(
   if (selected.length > 0) next = { ...next, bloomGate: bloomInsideRoles(next, stage, frame.pointers, env.reach.frame, head.interaction) };
   // The view lock holds from the frame a stroke opens (Req 3.5): the view is stepped again with the stroke counted.
   next = { ...next, view: stepView(state.view, head.live, head.interaction, head.dwellActive || strokeOpen(step.state), frame.presenceDt) };
-  if (step.events.some((event) => event.kind === 'saveRequested')) next = saveBridge(next, sessionInput, effects);
   return { state: next, effects };
 }
 

@@ -113,13 +113,13 @@ describe('the hall backdrop (sceneSetup.ts, hall-level requirements 2.3, 10.3)',
     }
   });
 
-  it('10.3: the hall stays the backdrop through the reward and the garden door, and the forest returns at the arrival of Bloom', () => {
+  it('10.3: the hall stays the backdrop through the reward and the garden door, and the Bloom garden starts at its arrival (bloom-garden Req 1.1)', () => {
     for (const motion of ['full', 'gentle'] as const) {
       const trace = route(motion);
       const first = trace.findIndex((entry) => entry.backdrop === 'hall');
       const last = trace.length - 1;
       expect(trace[last]?.stage).toBe('bloom');
-      expect(trace[last]?.backdrop).toBe('whisper');
+      expect(trace[last]?.backdrop).toBe('bloom');
       expect(trace.slice(first, last).every((entry) => entry.backdrop === 'hall')).toBe(true);
     }
   });
@@ -129,12 +129,12 @@ describe('the hall backdrop (sceneSetup.ts, hall-level requirements 2.3, 10.3)',
     const into = trace.findIndex((entry) => entry.backdrop === 'hall');
     expect(into).toBeGreaterThan(0);
     expect(trace[into]?.cover).toBeGreaterThanOrEqual(1);
-    const out = trace.findIndex((entry, index) => index > into && entry.backdrop === 'whisper');
+    const out = trace.findIndex((entry, index) => index > into && entry.backdrop === 'bloom');
     expect(out).toBeGreaterThan(into);
     expect(trace[out]?.cover).toBeGreaterThanOrEqual(1);
     expect(trace.slice(0, into).every((entry) => entry.backdrop === 'whisper')).toBe(true);
     expect(trace.slice(into, out).every((entry) => entry.backdrop === 'hall')).toBe(true);
-    expect(trace.slice(out).every((entry) => entry.backdrop === 'whisper')).toBe(true);
+    expect(trace.slice(out).every((entry) => entry.backdrop === 'bloom')).toBe(true);
   });
 
   it('the lantern and the whisper backdrops are unchanged: the forest never becomes the hall before the hall stage', () => {

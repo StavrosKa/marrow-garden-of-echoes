@@ -194,11 +194,15 @@ describe('Bloom in the stage driver', () => {
     expect(bloomOf(stopped).rule.mode).toBe('idle');
   });
 
-  it('7.2, 7.3: Save (the task 4 bridge) moves the session to SAVED, and the garden stays open', () => {
+  it('7.2, 7.3: Save asks the UI to save; the gardenSaved it sends moves the session to SAVED, and the garden stays open', () => {
     const state = bloomIn();
     const save = centreOf(state, 'save');
     if (save === null) throw new Error('Save is not active');
-    const saved = run(state, [at(save)], (s) => s.session.phase === 'SAVED').state;
+    const selected = run(state, [at(save)], () => false, 120);
+    expect(selected.effects).toContainEqual({ kind: 'bloom', event: { kind: 'saveRequested' } });
+    // The driver does no I/O: without the UI's gardenSaved the session stays in BLOOM.
+    expect(selected.state.session.phase).toBe('BLOOM');
+    const saved = stepGarden(env, selected.state, frame({ event: { kind: 'gardenSaved' } })).state;
     expect(saved.session.phase).toBe('SAVED');
     expect(saved.stage?.kind).toBe('bloom');
     const away = stepGarden(env, saved, frame({ pointers: [at({ x: 0.02, y: 0.02 })] })).state;

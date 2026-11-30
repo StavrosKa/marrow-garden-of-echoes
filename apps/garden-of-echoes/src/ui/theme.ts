@@ -18,6 +18,19 @@ export const theme = Object.freeze({
   lanternWarm: '#F0A840',
   // The glow of lanternWarm (art-and-motion.md line 43). The focus ring of the slice is drawn in it (line 58).
   lanternGlow: '#FFE2A0',
+  // The rest of the palette, for Bloom, where all seven base colours are on screen (bloom-garden Req 1.2; art-and-motion.md
+  // lines 42 to 50): the steps of night, foliage with its shadow and lit tones, the spirits, echoViolet, bloomPink and bone.
+  night2: '#142257',
+  night3: '#1F4B8A',
+  moon: '#2A86C8',
+  foliage: '#3F7A55',
+  foliageShadow: '#1D3A32',
+  foliageLit: '#7FB069',
+  spiritBlue: '#4FC3F0',
+  spiritGold: '#F7D774',
+  echoViolet: '#B48CF2',
+  bloomPink: '#EE98C4',
+  bone: '#F3EBDD',
 });
 
 export type ThemeToken = keyof typeof theme;

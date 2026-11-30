@@ -59,9 +59,9 @@ export const GARDEN_COPY = {
     keyKeep: 'Keep it',
     keyClear: 'Clear it',
     keyLine: 'Draw a line',
+    keys: 'Garden controls',
   },
   title: { lantern: 'Lantern Garden', hall: 'Whisper Hall' },
-  end: { card: 'The garden waits. Bloom is not built yet.' },
   pause: {
     resume: 'Resume',
     recalibrate: 'Recalibrate',

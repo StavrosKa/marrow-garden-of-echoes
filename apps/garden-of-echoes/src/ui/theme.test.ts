@@ -18,6 +18,17 @@ const SOURCE_LINE: Record<ThemeToken, number> = {
   night: 42,
   lanternWarm: 44,
   lanternGlow: 44,
+  night2: 42,
+  night3: 42,
+  moon: 42,
+  foliage: 43,
+  foliageShadow: 43,
+  foliageLit: 43,
+  spiritBlue: 45,
+  spiritGold: 46,
+  echoViolet: 47,
+  bloomPink: 48,
+  bone: 50,
 };
 
 /** The focus ring rule of art-and-motion.md: 3 px of the glow outside a 2 px night gap (1-based). */
