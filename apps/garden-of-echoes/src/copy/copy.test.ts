@@ -20,8 +20,9 @@ const MAX_INSTRUCTION_WORDS = 8;
 // named constant that the garden copy checks use; it is the approved exception to the no-literals rule.
 const COPY_MAX_WORDS = 8;
 // The Requirement 14 table of garden-level (14.4) has 34 keys. Hall-level removes hall.target and adds the five rows of its
-// Requirement 12 table, so the garden copy holds exactly these 38 keys.
-const REQUIREMENT_14_ROWS = 38;
+// Requirement 12 table (five lines, and five more names of the keyboard buttons, Req 14.3), so the garden copy holds exactly
+// these 43 keys.
+const REQUIREMENT_14_ROWS = 43;
 const REMOVED_BY_HALL_LEVEL = ['hall.target'];
 // Strings of gardenMarrowCopy: MarrowCopy has 50 string fields (design 2.11).
 const MARROW_COPY_STRINGS = 50;

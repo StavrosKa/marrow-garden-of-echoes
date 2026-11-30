@@ -27,6 +27,13 @@ export const GARDEN_COPY = {
     yourTurn: 'Your turn.',
     replay: 'Listen again.',
     mistake: "Let's listen again.",
+    // The accessible names of the keyboard buttons (hall-level Req 14.3). They name the objects by their fixed place, never by the
+    // sequence, so a name gives nothing away.
+    keys: 'Hall targets',
+    keyDoor: 'The door',
+    keyEchoFirst: 'First echo',
+    keyEchoSecond: 'Second echo',
+    keyEchoThird: 'Third echo',
   },
   bloom: { target: 'Hold your light on the bloom.' },
   title: { lantern: 'Lantern Garden', hall: 'Whisper Hall' },

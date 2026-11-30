@@ -148,6 +148,22 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
     expect(cameraRequests, 'camera requests').toBe(0);
   });
 
+  test('the keyboard opens the door: the door button, held with Enter, holds the pointer on the door target (Req 14.3)', async ({ page }) => {
+    test.setTimeout(60_000);
+    await prepare(page);
+    await page.goto('/?start=whisper-hall');
+    const button = page.locator(`button[data-key-target="${DOOR_TARGET}"]`);
+    await expect(button).toHaveCount(1);
+    await expect(button).toHaveAccessibleName('The door');
+    await button.focus();
+    await page.keyboard.down('Enter');
+    await expect.poll(async () => (await snapshot(page)).stage, { timeout: 30_000 }).toBe('whisper-hall');
+    await expect.poll(async () => (await snapshot(page)).phase, { timeout: 30_000 }).not.toBe('AT_DOOR');
+    await page.keyboard.up('Enter');
+    // In the hall the three echo objects and the replay target have buttons, in a fixed order.
+    await expect(page.locator('button[data-key-target]')).toHaveCount(4);
+  });
+
   test('the door target is the only target before the door is opened, and a pointer away from it leaves the door shut', async ({ page }) => {
     test.setTimeout(60_000);
     await prepare(page);

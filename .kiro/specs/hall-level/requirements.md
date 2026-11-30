@@ -223,6 +223,11 @@ Steering references follow garden-level: "steering 7" is the session state machi
 | `hall.yourTurn` | Your turn. |
 | `hall.replay` | Listen again. |
 | `hall.mistake` | Let's listen again. |
+| `hall.keys` | Hall targets |
+| `hall.keyDoor` | The door |
+| `hall.keyEchoFirst` | First echo |
+| `hall.keyEchoSecond` | Second echo |
+| `hall.keyEchoThird` | Third echo |
 
 3. THE existing keys `help.offer` ("Want a hint?"), `help.continue` ("Continue with help") and `title.hall` ("Whisper Hall") SHALL be reused. `hall.target` SHALL be removed (Requirement 11.1).
 4. THE copy test of garden-level SHALL cover the new keys.

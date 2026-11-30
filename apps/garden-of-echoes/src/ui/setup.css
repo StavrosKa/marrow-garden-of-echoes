@@ -147,3 +147,14 @@
   margin: 0;
   font-size: 1rem;
 }
+
+/* The keyboard buttons of the hall targets (hall-level Req 14.3): a row under the instruction, with the same focus ring. */
+.garden-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+}
+.garden-keys .garden-button[aria-disabled='true'] {
+  opacity: 0.55;
+}

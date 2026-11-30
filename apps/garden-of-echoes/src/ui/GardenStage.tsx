@@ -38,6 +38,7 @@ import { APP_SESSION_TUNING, headScaleOf } from '../session/tuning';
 import { HALL_TUNING } from '../stages/whisper-hall/tuning';
 import { createLighting, withCandlesLit, withRoomWarmed, type HallLighting } from '../stages/whisper-hall/lighting';
 import { hallDecorOf } from './hallDecor';
+import { isPressKey, keyPointerOf, keyTargetsOf } from './keyboardTargets';
 import { loadLanternGlade } from '../stages/lantern-glade/content';
 import lanternJson from '../stages/lantern-glade/content.json';
 import { loadWhisperGlade } from '../stages/whisper-glade/content';
@@ -317,6 +318,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   const pausedRef = useRef(false);
   // "Continue with help" counts presses in a ref. The frame loop sends one help request for each new press.
   const helpRef = useRef(0);
+  // The target a held Enter or Space keeps the simulated pointer on (hall-level Req 14.3). Simulated input only.
+  const keyHeldRef = useRef<string | null>(null);
   const helpSeenRef = useRef(0);
   // The level title on screen and the session time it has left (Req 9.4). It starts at the machine's titleShown effect.
   const titleRef = useRef<{ readonly title: TitleId; readonly timerMs: number } | null>(null);
@@ -420,7 +423,9 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       rate = stepLowRate(rate, { dtMs: clocks.presenceDt, delivered });
       const helpRequested = helpRef.current !== helpSeenRef.current;
       helpSeenRef.current = helpRef.current;
-      const pointers = cameraStep !== null ? pointersAfterHold(cameraStep.pointers, cameraStep.holdActive) : pointerOf(pose);
+      // A held key keeps the simulated pointer on its target; otherwise the pointer is where the mouse or touch is.
+      const keyed = cameraStep === null ? keyPointerOf(frameTargets(current), keyHeldRef.current) : null;
+      const pointers = cameraStep !== null ? pointersAfterHold(cameraStep.pointers, cameraStep.holdActive) : keyed !== null ? [keyed] : pointerOf(pose);
       const pointer = pointers[0] ?? NOT_VALID_POINTER;
       const headInput: HeadViewInput = {
         mode: 'simulated',
@@ -657,6 +662,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   const env = envRef.current;
   const targets = state !== null && env !== null ? drawnTargetsOf(state, env.reach.frame, state.view.interaction) : [];
   // The dwell rings sit at the markers' centres, so they follow the head view the markers follow (Req 17.15).
+  const keyTargets = keyTargetsOf(targets);
   const rings = state !== null ? dwellRingsOf(state.dwell, targets) : [];
   const required = state === null || ended ? null : requiredLineOf(state);
   return (
@@ -689,6 +695,34 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           </button>
         </div>
       ) : null}
+      {props.camera || keyTargets.length === 0 ? null : (
+        <div className="garden-keys" role="group" aria-label={textOf('hall.keys')}>
+          {keyTargets.map((key) => (
+            <button
+              key={key.id}
+              type="button"
+              className="garden-button"
+              data-key-target={key.id}
+              aria-disabled={!key.active}
+              onKeyDown={(event) => {
+                if (!isPressKey(event.key)) return;
+                event.preventDefault();
+                if (!event.repeat) keyHeldRef.current = key.id;
+              }}
+              onKeyUp={(event) => {
+                if (!isPressKey(event.key)) return;
+                event.preventDefault();
+                if (keyHeldRef.current === key.id) keyHeldRef.current = null;
+              }}
+              onBlur={() => {
+                if (keyHeldRef.current === key.id) keyHeldRef.current = null;
+              }}
+            >
+              {textOf(key.nameKey)}
+            </button>
+          ))}
+        </div>
+      )}
       <PlayArea aspect={ASPECT} areaRef={playRef} onPointerDown={() => audioRef.current?.start({ kind: 'pointerdown' })}>
         <div ref={decorRef} className="garden-decor" aria-hidden="true" />
         {props.camera ? null : targets.map((target) =>
