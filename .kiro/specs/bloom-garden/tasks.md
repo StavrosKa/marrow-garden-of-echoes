@@ -12,7 +12,7 @@ Rules: one commit per task, with a journal entry naming the tool (Claude Code, O
   - Verification: typecheck, lint, test. Nothing in the game changes yet.
   - _Requirements: 3.3, 3.6, 3.7, 4.1 to 4.6, 5.2, 5.3_
 
-- [ ] 2. Saving and loading
+- [x] 2. Saving and loading
   - 2.1 `saveFormat.ts` (section 5.1): `encodeGarden`, `decodeGarden`. Property tests: round trip equals for arbitrary valid gardens, and the plants grown from both are equal; arbitrary strings, arbitrary JSON and single mutations of a valid save never throw and give a whole garden or null. Mutations 3 to 5 for the round trip.
   - 2.2 `gardenStore.ts` (section 5.2): the port, `browserGardenStore`, `loadGarden`, `saveGarden` with read-back. Tests with an in-memory store and stores that throw on read, on write, or read back another value.
   - Verification: typecheck, lint, test.
