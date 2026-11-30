@@ -39,7 +39,7 @@ Rules: one commit per task, with a journal entry naming the tool (Claude Code, O
   - Verification: typecheck, lint, test, test:e2e. The agent plays `?start=bloom` with the mouse and reports what was seen. Then the owner checks with the mouse and with the camera.
   - _Requirements: 1.2 to 1.4, 2.7, 3.8, 4.7, 6.2, 6.3, 6.7, 7.5, 10.1, 10.2, 10.4 to 10.7_
 
-- [ ] 6. The saved garden on Home (cut first if late)
+- [x] 6. The saved garden on Home (cut first if late)
   - 6.1 `ui/GardenPreview.tsx`, `ui/Home.tsx`, `ui/App.tsx` (section 8.5): load once at start, the two actions, "Visit my garden" through setup to `startAt: bloom`.
   - Tests: `Home.test.tsx` with and without a garden; `start.test.tsx` for the visit path.
   - Verification: typecheck, lint, test, test:e2e.

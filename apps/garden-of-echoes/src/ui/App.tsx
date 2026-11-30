@@ -23,6 +23,7 @@ import { Home } from './Home';
 import { NoUsableSlot } from './NoUsableSlot';
 import { Setup } from './Setup';
 import { ThemeProvider } from './themeProvider';
+import { browserGardenStore, loadGarden, type GardenStore } from '../stages/bloom/gardenStore';
 
 /** The stage that the App starts in: the first stage of the route. */
 const FIRST_STAGE: StageId = 'lantern-glade';
@@ -38,17 +39,24 @@ export interface AppCamera {
 
 export interface AppProps {
   readonly camera?: AppCamera;
+  /** Where the garden is kept (bloom-garden design section 5.2). Left out, the browser's localStorage. */
+  readonly gardenStore?: GardenStore;
 }
+
+/** A new journey plays both levels; a visit goes to the saved garden after setup and calibration (bloom-garden Req 8.2, 8.3). */
+type Journey = 'new' | 'visit';
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_QUERY).matches;
 }
 
-export function App({ camera }: AppProps = {}): ReactElement {
+export function App({ camera, gardenStore }: AppProps = {}): ReactElement {
   const [state, setState] = useState<SetupState>(INITIAL_SETUP);
   const latest = useRef<SetupState>(INITIAL_SETUP);
   const playRef = useRef<CameraPlay | null>(null);
   const [settings] = useState(() => createSettingsStore({ prefix: SETTINGS_PREFIX, prefersReducedMotion: prefersReducedMotion() }));
+  const [store] = useState<GardenStore>(() => gardenStore ?? browserGardenStore());
+  const [journey, setJourney] = useState<Journey>('new');
 
   /** The camera play of this page, made on the first camera request. Its demand is the lantern round's (garden-level 13.1). */
   function playOf(): CameraPlay {
@@ -123,9 +131,25 @@ export function App({ camera }: AppProps = {}): ReactElement {
   }
 
   if (state.screen === 'home') {
+    // The garden is read each time Home shows, so a garden saved in this visit is on Home after Exit (bloom-garden Req 8.1).
+    const garden = loadGarden(store);
     return (
       <ThemeProvider>
-        <Home onStart={() => send({ kind: 'start' })} onTryWithout={() => send({ kind: 'tryWithout' })} />
+        <Home
+          garden={garden}
+          onVisit={() => {
+            setJourney('visit');
+            send({ kind: 'start' });
+          }}
+          onStart={() => {
+            setJourney('new');
+            send({ kind: 'start' });
+          }}
+          onTryWithout={() => {
+            setJourney('new');
+            send({ kind: 'tryWithout' });
+          }}
+        />
       </ThemeProvider>
     );
   }
@@ -162,7 +186,8 @@ export function App({ camera }: AppProps = {}): ReactElement {
   }
   return (
     <GardenStage
-      stage={FIRST_STAGE}
+      stage={journey === 'visit' ? 'bloom' : FIRST_STAGE}
+      gardenStore={store}
       onNoSlot={() => send({ kind: 'noSlot' })}
       settings={settings}
       onExit={leave}

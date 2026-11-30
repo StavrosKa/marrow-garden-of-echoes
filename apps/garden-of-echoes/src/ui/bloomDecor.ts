@@ -48,7 +48,7 @@ const MARK_SHARE = 0.9;
 const f = (n: number): string => n.toFixed(DIGITS);
 
 /** The projection of one Bloom stage: garden coordinates to screen units, and the screen size of one garden unit across. */
-interface Projector {
+export interface Projector {
   readonly at: (p: GardenPoint) => { x: number; y: number } | null;
   readonly unit: number;
 }
@@ -94,7 +94,7 @@ export function partialLine(points: readonly { x: number; y: number }[], share: 
 }
 
 /** The paths of one plant at its growth. The stem carries the test hooks of the plant (Req 9.3). */
-function plantShapes(index: number, plant: Plant, grow: number, alpha: number, project: Projector, points: string): SvgShape[] {
+export function plantShapes(index: number, plant: Plant, grow: number, alpha: number, project: Projector, points: string): SvgShape[] {
   const colour = theme[plant.colour];
   const stem = plant.stem.flatMap((p) => {
     const s = project.at(p);
