@@ -10,13 +10,17 @@ import shipped from '../stages/lantern-glade/content.json';
 import { createLanternGlade, stepLanternGlade, targetIdOf } from '../stages/lantern-glade/rules';
 import { placedFor } from '../stages/lantern-glade/testPlaced';
 import { createGardenAudio, visualCueFor } from './gardenAudio';
-import { A4_HZ, LANTERN_NOTES, noteHz } from './pentatonic';
+import { loadWhisperHall } from '../stages/whisper-hall/content';
+import hallJson from '../stages/whisper-hall/content.json';
+import { HALL_TUNING } from '../stages/whisper-hall/tuning';
+import { A4_HZ, LANTERN_NOTES, noteHz, PENTATONIC_NOTES } from './pentatonic';
 import type { TonePlayer } from './tonePlayer';
 
 /** A tone player that records each call. */
 class FakePlayer implements TonePlayer {
   starts = 0;
   readonly frequencies: number[] = [];
+  readonly tails: (number | undefined)[] = [];
   readonly volumes: number[] = [];
   readonly muted: boolean[] = [];
   disposes = 0;
@@ -26,8 +30,9 @@ class FakePlayer implements TonePlayer {
   playTarget(): void {
     // The garden does not use playTarget.
   }
-  playFrequency(hz: number): void {
+  playFrequency(hz: number, tailMs?: number): void {
     this.frequencies.push(hz);
+    this.tails.push(tailMs);
   }
   setVolume(volume: number): void {
     this.volumes.push(volume);
@@ -118,6 +123,43 @@ describe('garden audio', () => {
     }
     expect(completed).toBe(true);
     expect(player.muted).toEqual([true]);
+  });
+
+  it('9.1 9.2: the echo notes are distinct, pentatonic, and played with the longer tail of the hall', () => {
+    const objects = loadWhisperHall(hallJson).echoes.objects;
+    expect(new Set(objects.map((object) => object.note)).size).toBe(objects.length);
+    for (const object of objects) {
+      expect(PENTATONIC_NOTES).toContain(object.note);
+      expect(PENTATONIC_CLASSES.has(object.note.charAt(0))).toBe(true);
+    }
+    const player = new FakePlayer();
+    const audio = createGardenAudio(player);
+    audio.start(CLICK);
+    objects.forEach((object, index) => audio.playEcho(index, object.note));
+    expect(player.frequencies).toEqual(objects.map((object) => noteHz(object.note)));
+    expect(player.tails.every((tail) => tail === HALL_TUNING.echoTailMs)).toBe(true);
+    expect(HALL_TUNING.echoTailMs).toBeGreaterThan(0);
+    // A lantern note has no tail: the lanterns sound as before.
+    audio.playNote(0);
+    expect(player.tails.at(-1)).toBeUndefined();
+  });
+
+  it('9.4 9.5: an echo note returns its cue whatever the audio does, before start and when muted, so the round is playable without sound', () => {
+    const player = new FakePlayer();
+    const audio = createGardenAudio(player);
+    expect(audio.playEcho(2, 'E5')).toEqual({ echo: 2 });
+    expect(player.frequencies).toEqual([]);
+    audio.start(CLICK);
+    audio.setMuted(true);
+    expect(audio.playEcho(1, 'C5')).toEqual({ echo: 1 });
+    expect(player.muted).toEqual([true]);
+  });
+
+  it('18.1: the hall notes are equal-tempered frequencies', () => {
+    expect(noteHz('A4')).toBeCloseTo(440, 6);
+    expect(noteHz('C5')).toBeCloseTo(523.251, 2);
+    expect(noteHz('E5')).toBeCloseTo(659.255, 2);
+    for (const name of PENTATONIC_NOTES) expect(Number.isFinite(noteHz(name))).toBe(true);
   });
 
   it('18.2 21: volume and mute reach the player, and dispose closes it once', () => {

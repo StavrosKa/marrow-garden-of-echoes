@@ -3,6 +3,7 @@
 // round lengths, the candles and the copy keys. It holds no text: each line is a copy key that GARDEN_COPY must contain.
 // The validator never throws.
 import { RECALL_TUNING } from 'marrow/challenges';
+import { PENTATONIC_NOTES, type NoteName } from '../../audio/pentatonic';
 import { hasCopyKey } from '../../copy/garden';
 import { readSlot, type SlotSpec } from '../shared/placeholderContent';
 import type { ContentIssue, ContentResult } from '../shared/stageTypes';
@@ -17,7 +18,7 @@ const ROUND_COUNT = 2;
 const SHOWN_TARGETS = OBJECT_COUNT + 1;
 const MIN_ECHO_SLOTS = SHOWN_TARGETS + 2;
 /** The pentatonic notes a hall note may take (the C major pentatonic scale, hall-level design 2.8). */
-export const KNOWN_NOTES: readonly string[] = ['C4', 'D4', 'E4', 'G4', 'A4', 'C5', 'D5', 'E5', 'G5'];
+export const KNOWN_NOTES: readonly string[] = PENTATONIC_NOTES;
 /** The shape marks of the echo objects: the signal that is not colour (Req 9.3). */
 export const MARKS = ['ring', 'diamond', 'triangle'] as const;
 export type EchoMark = (typeof MARKS)[number];
@@ -26,7 +27,7 @@ const COPY_FIELDS = ['watch', 'yourTurn', 'mistake', 'replay'] as const;
 export interface EchoObject {
   /** The stem is the item id of the round and the id of the target. */
   readonly stem: string;
-  readonly note: string;
+  readonly note: NoteName;
   readonly mark: EchoMark;
 }
 
@@ -101,7 +102,7 @@ function readObjects(value: unknown, issues: ContentIssue[]): EchoObject[] | nul
       issues.push({ path: `${at}.mark`, message: `${at}.mark = ${String(mark)} must be one of ${MARKS.join(', ')}` });
       itemValid = false;
     }
-    if (itemValid) objects.push({ stem: stem as string, note: note as string, mark: mark as EchoMark });
+    if (itemValid) objects.push({ stem: stem as string, note: note as NoteName, mark: mark as EchoMark });
     else valid = false;
   });
   if (!valid) return null;

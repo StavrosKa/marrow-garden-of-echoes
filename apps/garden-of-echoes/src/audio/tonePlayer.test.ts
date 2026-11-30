@@ -229,6 +229,37 @@ describe('the tone player', () => {
     expect(ramps.at(-1)?.time).toBeCloseTo(NOW + TONE_MS / MS, 12);
   });
 
+  it('9.2: a tail lengthens the release: the tone ends later and its release starts that much earlier than its end', () => {
+    const TAIL = 900;
+    const { player, made } = playerWithFake();
+    player.start();
+    player.playFrequency(440);
+    player.playFrequency(440, TAIL);
+    const context = made[0];
+    if (context === undefined) throw new Error('no context');
+    const [plain, tailed] = context.oscillators;
+    expect(plain?.stops[0]).toBeCloseTo(NOW + TONE_MS / MS, 12);
+    expect(tailed?.stops[0]).toBeCloseTo(NOW + (TONE_MS + TAIL) / MS, 12);
+    const envelope = context.gains[2];
+    if (envelope === undefined) throw new Error('no envelope');
+    const sets = envelope.gain.events.filter((event) => event.kind === 'set');
+    // The hold ends where the release begins: RELEASE_MS plus the tail before the end, and the release ramps to 0 at the end.
+    expect(sets.at(-1)?.value).toBe(1);
+    expect(sets.at(-1)?.time).toBeCloseTo(NOW + (TONE_MS + TAIL - RELEASE_MS - TAIL) / MS, 12);
+    const ramps = envelope.gain.events.filter((event) => event.kind === 'ramp');
+    expect(ramps.at(-1)?.value).toBe(0);
+    expect(ramps.at(-1)?.time).toBeCloseTo(NOW + (TONE_MS + TAIL) / MS, 12);
+  });
+
+  it('a call without a tail, or with a tail that is not a positive number, keeps the length of a lantern tone', () => {
+    const { player, made } = playerWithFake();
+    player.start();
+    for (const tail of [undefined, 0, -5, Number.NaN]) player.playFrequency(440, tail);
+    const context = made[0];
+    if (context === undefined) throw new Error('no context');
+    for (const oscillator of context.oscillators) expect(oscillator.stops[0]).toBeCloseTo(NOW + TONE_MS / MS, 12);
+  });
+
   it('is silent while muted: the tone still plays into a master held at 0', () => {
     const { player, made } = playerWithFake();
     player.start();

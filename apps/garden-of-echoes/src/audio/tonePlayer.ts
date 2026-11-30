@@ -63,8 +63,11 @@ export interface TonePlayer {
   start(): void;
   /** Plays the tone of target `index` (wrapped by the number of tones). Does nothing before `start()`. */
   playTarget(index: number): void;
-  /** Plays one sine tone of `hz` for TONE_MS. Does nothing before `start()`. */
-  playFrequency(hz: number): void;
+  /**
+   * Plays one sine tone of `hz` for TONE_MS. A tail of `tailMs` lengthens the release, so the tone dies away more softly (the
+   * hall adds a tail to its notes). Without a tail the tone is the one of the lanterns. Does nothing before `start()`.
+   */
+  playFrequency(hz: number, tailMs?: number): void;
   /** The volume, 0..1, from the settings. The master gain becomes volume times MASTER_FACTOR. */
   setVolume(volume: number): void;
   setMuted(muted: boolean): void;
@@ -105,10 +108,11 @@ export function createTonePlayer(createContext: () => ToneContext): TonePlayer {
   }
 
   /** One sine tone with a soft attack and release, into the master gain. Silent before start and after dispose. */
-  function sound(hz: number): void {
+  function sound(hz: number, tailMs = 0): void {
     if (disposed || context === null || master === null) return;
+    const tail = Number.isFinite(tailMs) && tailMs > 0 ? tailMs : 0;
     const now = context.currentTime;
-    const end = now + TONE_MS / MS_PER_SECOND;
+    const end = now + (TONE_MS + tail) / MS_PER_SECOND;
     const oscillator = context.createOscillator();
     oscillator.type = 'sine';
     oscillator.frequency.value = hz;
@@ -116,7 +120,7 @@ export function createTonePlayer(createContext: () => ToneContext): TonePlayer {
     const envelope = context.createGain();
     envelope.gain.setValueAtTime(0, now);
     envelope.gain.linearRampToValueAtTime(1, now + ATTACK_MS / MS_PER_SECOND);
-    envelope.gain.setValueAtTime(1, end - RELEASE_MS / MS_PER_SECOND);
+    envelope.gain.setValueAtTime(1, end - (RELEASE_MS + tail) / MS_PER_SECOND);
     envelope.gain.linearRampToValueAtTime(0, end);
     oscillator.connect(envelope);
     envelope.connect(master);
@@ -142,8 +146,8 @@ export function createTonePlayer(createContext: () => ToneContext): TonePlayer {
       const tone = TONES_HZ[((index % count) + count) % count] ?? 0;
       sound(tone);
     },
-    playFrequency(hz: number): void {
-      sound(hz);
+    playFrequency(hz: number, tailMs?: number): void {
+      sound(hz, tailMs);
     },
     setVolume(next: number): void {
       volume = clampUnit(next);

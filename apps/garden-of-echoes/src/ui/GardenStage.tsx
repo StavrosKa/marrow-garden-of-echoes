@@ -448,6 +448,11 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       quietRef.current = stepQuietHint(quietRef.current, { taken, required, ended: step.state.session.phase === 'SAVED' });
       for (const effect of step.effects) {
         if (effect.kind === 'lanternLit') audio.playNote(effect.index);
+        // An echo note of the hall sounds with its longer tail, in the playback and when the player enters it (hall-level Req 9).
+        if (effect.kind === 'echoCue') {
+          const note = env.content.hall.echoes.objects[effect.index]?.note;
+          if (note !== undefined) audio.playEcho(effect.index, note);
+        }
         // No usable slot (Req 10.6): the app shows the no-usable-slot screen in place of the stage.
         if (effect.kind === 'noSlot') noSlotRef.current?.();
         // A level title starts its time when the machine shows it (Req 9.4).
