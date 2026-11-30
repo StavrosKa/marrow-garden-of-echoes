@@ -4,7 +4,7 @@
 
 Rules: one commit per task, with a journal entry naming the tool (Claude Code, Opus 5.5), and push after each one. `npm run typecheck`, `npm run lint`, `npm test` and `npm run test:e2e` run one after another before each commit. Throwaway files go in `.scratch/`. Files are written with the editor tools only. Tasks marked "stop after plan" list their files and test titles for the owner before any code. Every task leaves the game playable from Home to Bloom.
 
-- [ ] 1. The pure core: strokes, simplification, plants
+- [x] 1. (0cc1004) The pure core: strokes, simplification, plants
   - 1.1 `stages/bloom/garden.ts` (types, `COLOUR_CYCLE`, quantisation) and `stages/bloom/tuning.ts` (`BLOOM_TUNING`, section 10, with a validation test).
   - 1.2 `recorder.ts` (section 3.1). Property test: no stroke across an invalid frame or a close, no point outside 0..1, the raw cap closes the stroke. Mutations 3 to 5 for the gap property.
   - 1.3 `simplify.ts` (section 3.2). Property tests: at most 128 points for any length, first and last kept, result of fewer than 2 points dropped.
