@@ -13,6 +13,12 @@ const TEST_TIMEOUT_MS = 240_000;
  * rate stretches the 1.5 s dwell in wall time; this is a bound for that, not a timing claim.
  */
 const HOLD_BUDGET_MS = 45_000;
+/**
+ * The longest wait for one marker's box. Finding the marker and reading its box are two round trips to the page, and under
+ * SwiftShader each takes about 150 ms while the page draws, so a bound of a few steps timed out with the marker on screen.
+ * A marker that is really missing still only costs this wait, inside HOLD_BUDGET_MS. A bound, not a timing claim.
+ */
+const MARKER_BUDGET_MS = 5_000;
 const STEP_MS = 60;
 /** The arc, in shares of the drawing area: across it and up through the middle. */
 const ARC = Array.from({ length: 14 }, (_, i) => {
@@ -50,9 +56,10 @@ async function holdUntilLine(page: Page, target: string, line: string): Promise<
   let nudge = 0;
   while ((await instruction(page)) !== line) {
     if (Date.now() > deadline) throw new Error(`"${line}" did not show while holding ${target}; the line is "${await instruction(page)}"`);
-    // The control can change in the frame between two reads (Draw becomes Stop), so a missing marker only waits a step.
+    // The control can change in the frame between two reads (Draw becomes Stop), so a missing marker is not an error: the
+    // loop reads the line again.
     const marker = page.locator(`[data-target="${target}"][data-active="yes"]`);
-    const box = await marker.first().boundingBox({ timeout: STEP_MS * 5 }).catch(() => null);
+    const box = await marker.first().boundingBox({ timeout: MARKER_BUDGET_MS }).catch(() => null);
     if (box !== null) {
       nudge = 1 - nudge;
       await page.mouse.move(box.x + box.width / 2 + nudge, box.y + box.height / 2);
