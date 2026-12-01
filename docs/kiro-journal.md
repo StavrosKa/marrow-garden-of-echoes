@@ -2836,3 +2836,12 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - The common root of the three: a wall-time bound tighter than a 5-frame-a-second headless page. The app does the right thing at that rate. Open item for the owner: the Lantern Glade at 5 fps in software rendering (30 fps in the agent's browser on the Intel GPU) may matter on a machine without GPU acceleration; not measured further.
 - Checked: `bloom-garden.spec.ts` 8 runs in a row, 8 passed (2.4 min). `lantern-frame.spec.ts` with one worker, all passed.
 - Gates: typecheck and lint exit 0; `npm test` 200 files, 2249 tests passed; `npm run test:e2e -- --workers=1`: 31 passed, none failed (9.0 min), the first full run with no failure since the hall entries.
+
+## 2026-12-01 - art-and-theme 4, the rest of the owner's art in the registry
+
+- Tool: Claude Code (Opus 5.5). The owner made the remaining images with Higgsfield on 2026-12-01 (sessions "Art images" and "Higgsfield εικόνες και άδειες"); this commit ships them.
+- 30 new WebP files in `apps/garden-of-echoes/public/art` (41 in all), converted by `scripts/art-to-webp.mjs`; the PNG masters stay in `art/incoming/`. Total size of `public/art`: about 4.8 MB.
+- `scene/artRegistry.ts`: every delivered name is in `DELIVERED`. The old reuse (fog-2, grass-2, foliage-2, the Whisper Glade trunks) is gone, since each now has its own file; the one reuse left is `hall-drape-right` = `hall-drape-left` mirrored. `artRegistry.test.ts` and `sceneBands.test.ts` follow (the sizes of the new trunk, foliage and grass files).
+- `docs/licenses.md`: one row per new file, rows marked "local ffmpeg variant" for the mirrored or recoloured copies (fog-2, foliage-2, foliage-3, grass-2, stones-2, mushrooms-2), and the Higgsfield terms as checked on 2026-12-01.
+- What draws them: the scene bands of the forest, Whisper Glade, the hall and Bloom. Still placeholders: the spirits, the echo orb and swirl, the candles, the hall doors and the journey props (no band yet). Open item for the owner.
+- Gates: typecheck and lint exit 0; `npm test` 200 files, 2249 tests passed (145 s). `npm run test:e2e`: 30 passed, 1 failed (8.7 min): `world-view.spec.ts` "world playground in simulated-input mode" timed out under parallel load; alone it passed (1 of 1, 1.2 min). The world playground does not import the art code.

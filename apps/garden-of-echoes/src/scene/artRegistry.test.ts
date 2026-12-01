@@ -16,17 +16,15 @@ describe('art registry (art-and-theme 3)', () => {
     }
   });
 
-  it('3.1: the agreed reuse is a mirror of a delivered file, and each trunk keeps its own edge', () => {
-    expect(artEntry('fog-2')).toEqual({ kind: 'reuse', of: 'fog-1', flipX: true });
-    expect(artEntry('grass-2')).toEqual({ kind: 'reuse', of: 'grass-1', flipX: true });
-    expect(artEntry('foliage-2')).toEqual({ kind: 'reuse', of: 'foliage-1', flipX: true });
-    expect(artEntry('glade2-trunk-left')).toEqual({ kind: 'reuse', of: 'glade1-trunk-right', flipX: true });
-    expect(artEntry('glade2-trunk-right')).toEqual({ kind: 'reuse', of: 'glade1-trunk-left', flipX: true });
+  it('3.1: the agreed reuse is a mirror of a delivered file', () => {
+    expect(artEntry('hall-drape-right')).toEqual({ kind: 'reuse', of: 'hall-drape-left', flipX: true });
   });
 
-  it('3.1: a name with neither a file nor a reuse draws nothing of its own', () => {
-    expect(artEntry('hall-wall')).toEqual({ kind: 'none' });
-    expect(artEntry('glade2-ground')).toEqual({ kind: 'none' });
+  it('3.1: every name except the mirrored right drape has its own file', () => {
+    for (const name of ART_NAMES) {
+      if (name === 'hall-drape-right') continue;
+      expect(artEntry(name), name).toEqual({ kind: 'file' });
+    }
   });
 
   it('3.4: targets, candles and Bloom have no grey version; forest pieces do', () => {

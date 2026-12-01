@@ -11,4 +11,4 @@ Rules: one commit per sub-task, with a journal entry naming the tool, and push a
   - [x] 1.4 Lantern Glade bands, the reveal, the lantern images and glow, the e2e changes. Tests: reveal monotonic; no foreground band crosses the middle band; the e2e suite stays green. Then a visual check by the owner (V1–V6 in `kiro-playbook.md`, section 7). _Requirements: 4.1–4.6_
 - [ ] 2. The themed interface (fonts, panels, wisp, flame ring, Home). _Requirement 5_
 - [ ] 3. Ambient motion and particles. _Requirement 6_
-- [ ] 4. The remaining forest and journey files, as they arrive (registry only).
+- [x] 4. The remaining forest and journey files, as they arrive (registry only). All 41 delivered files are registered; `hall-drape-right` is `hall-drape-left` mirrored. The scene bands of the forest, Whisper Glade, the hall and Bloom draw them. Still drawn as placeholders: the spirits, the echo orb and swirl, the candles, the hall doors (`ui/hallDecor.ts`) and the journey props (stones, mushrooms, hall exterior), which have no band yet.

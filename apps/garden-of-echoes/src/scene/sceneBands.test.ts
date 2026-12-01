@@ -15,6 +15,11 @@ const SIZE: Partial<Record<ArtName, { width: number; height: number }>> = {
   'glade1-trunk-right': { width: 989, height: 2160 },
   'foliage-1': { width: 1200, height: 448 },
   'grass-1': { width: 800, height: 329 },
+  'glade2-trunk-left': { width: 739, height: 2160 },
+  'glade2-trunk-right': { width: 1066, height: 2160 },
+  'foliage-2': { width: 1200, height: 448 },
+  'foliage-3': { width: 1200, height: 640 },
+  'grass-2': { width: 800, height: 280 },
 };
 
 /** The size of a band's file, through the registry's reuse. */

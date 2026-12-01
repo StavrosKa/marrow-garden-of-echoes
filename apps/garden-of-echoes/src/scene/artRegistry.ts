@@ -24,26 +24,19 @@ export type ArtEntry =
 
 /** The files the owner has delivered (as WebP in public/art). A name is added here when its file arrives. */
 export const DELIVERED: ReadonlySet<ArtName> = new Set<ArtName>([
-  'lantern-unlit',
-  'lantern-lit',
-  'forest-sky',
-  'forest-hills',
-  'forest-fartrees-a',
-  'fog-1',
-  'foliage-1',
-  'grass-1',
-  'glade1-ground',
-  'glade1-trunk-left',
-  'glade1-trunk-right',
+  'lantern-unlit', 'lantern-lit', 'spirit-blue', 'spirit-gold', 'echo-orb', 'echo-swirl',
+  'forest-sky', 'forest-hills', 'forest-fartrees-a', 'fog-1', 'fog-2', 'foliage-1', 'foliage-2', 'foliage-3', 'grass-1', 'grass-2',
+  'glade1-ground', 'glade1-trunk-left', 'glade1-trunk-right',
+  'glade2-ground', 'forest-fartrees-b', 'glade2-trunk-left', 'glade2-trunk-right',
+  'stones-1', 'stones-2', 'mushrooms-1', 'mushrooms-2', 'hall-exterior', 'hall-door-frame', 'hall-door-leaf',
+  'hall-wall', 'hall-columns', 'hall-furniture', 'hall-arch', 'hall-drape-left',
+  'hall-backdoor-frame', 'hall-backdoor-leaf', 'candle-unlit', 'candle-lit',
+  'bloom-backdrop', 'bloom-ground',
 ]);
 
-/** Reuse agreed by the owner until each name's own file exists (design 3). Each trunk stays at its own screen edge. */
+/** Reuse agreed by the owner (design 3): the right drape is the left drape mirrored, with no file of its own. */
 const REUSE: Readonly<Partial<Record<ArtName, { readonly of: ArtName; readonly flipX: boolean }>>> = {
-  'fog-2': { of: 'fog-1', flipX: true },
-  'grass-2': { of: 'grass-1', flipX: true },
-  'foliage-2': { of: 'foliage-1', flipX: true },
-  'glade2-trunk-left': { of: 'glade1-trunk-right', flipX: true },
-  'glade2-trunk-right': { of: 'glade1-trunk-left', flipX: true },
+  'hall-drape-right': { of: 'hall-drape-left', flipX: true },
 };
 
 /** Names that have no grey version: targets, candles and Bloom (art-and-motion.md, "Uncoloured versions"). */
