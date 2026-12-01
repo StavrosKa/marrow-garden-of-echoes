@@ -738,11 +738,15 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       data-live-head-x={state?.view.live.x ?? 0}
     >
       {props.camera ? null : <p className="garden-label">{textOf('label.simulated')}</p>}
-      {title !== null && title.timerMs > 0 ? (
-        <h1 className="garden-title" style={{ opacity: titleOpacity(title.timerMs) }}>
-          {textOf(title.title === 'lantern' ? 'title.lantern' : 'title.hall')}
-        </h1>
-      ) : null}
+      {/* The title's row is always there, empty when no title shows, so the play area never moves when a title fades
+          out (garden-level Req 13.1). */}
+      <div className="garden-title-slot">
+        {title !== null && title.timerMs > 0 ? (
+          <h1 className="garden-title" style={{ opacity: titleOpacity(title.timerMs) }}>
+            {textOf(title.title === 'lantern' ? 'title.lantern' : 'title.hall')}
+          </h1>
+        ) : null}
+      </div>
       <InstructionLine
         required={required === null ? null : textOf(required)}
         quiet={quietRef.current.shown ? textOf('hint.light') : null}

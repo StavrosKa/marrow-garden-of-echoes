@@ -145,21 +145,29 @@ test.describe('Lantern Glade head view (garden-level 11.7)', () => {
   });
 });
 
-/** How long a lantern is held: the dwell time, and a few frames of margin (marrow TUNING, read not written). */
-const HOLD_MS = TUNING.dwellMs + TUNING.maxClockStepMs * 4;
+/**
+ * The longest wait for one held lantern to light. The dwell counts session time, and the session clock moves at most
+ * maxClockStepMs a frame, so at a slow headless frame rate (5 frames a second under SwiftShader) the dwell takes about 3 s
+ * of wall time. This is a bound, not a timing claim.
+ */
+const LIGHT_BUDGET_MS = 30000;
 
 /**
  * Lights the four lanterns with the mouse, in order, and waits until journey A has begun. Each lantern is the one with
- * data-active="yes". The pointer moves to a corner between lanterns, so it does not dwell on the next one by accident.
+ * data-active="yes", and the pointer stays on it until its data-lit is "yes", so a slow frame rate cannot make the next
+ * pass hold the same lantern again. The pointer then moves to a corner between lanterns, so it does not dwell on the next
+ * one by accident.
  */
 async function lightLanterns(page: Page): Promise<void> {
   await page.waitForSelector('[data-target]', { timeout: 30000 });
   for (let lantern = 0; lantern < 4; lantern++) {
-    await page.waitForSelector('[data-target][data-active="yes"]', { timeout: 30000 });
-    const centre = await page.locator('[data-target][data-active="yes"]').boundingBox();
-    if (centre === null) throw new Error('the active lantern has no box');
+    const active = page.locator('[data-target][data-active="yes"]');
+    await active.waitFor({ timeout: 30000 });
+    const id = await active.getAttribute('data-target');
+    const centre = await active.boundingBox();
+    if (id === null || centre === null) throw new Error('the active lantern has no id or no box');
     await page.mouse.move(centre.x + centre.width / 2, centre.y + centre.height / 2, { steps: 4 });
-    await page.waitForTimeout(HOLD_MS);
+    await page.waitForSelector(`[data-target="${id}"][data-lit="yes"]`, { timeout: LIGHT_BUDGET_MS });
     const box = await page.locator('.garden-play').boundingBox();
     if (box !== null) await page.mouse.move(box.x + box.width * 0.02, box.y + box.height * 0.02, { steps: 2 });
     await page.waitForTimeout(TUNING.maxClockStepMs * 2);

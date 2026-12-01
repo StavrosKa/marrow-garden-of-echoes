@@ -119,15 +119,35 @@
 }
 /* The stage's text: the level title (a title face, Req 9.4), the in-world instruction (28 px or more) and the help
    offer. All use theme tokens. */
-.garden-title {
+/* The stage is one column as tall as the window inside the body's 8 px margins: the rows of text and buttons take
+   their own height, and the play area's frame takes the rest (PlayArea.tsx), so the play area fits whatever rows the
+   stage shows. */
+.garden-stage {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 16px);
+}
+/* The title's row keeps its height when no title shows, so a fading title never moves the play area. */
+.garden-title-slot {
+  flex: none;
+  height: 2.5rem;
   margin: 0.5rem 0 0;
+}
+.garden-title {
+  margin: 0;
+  line-height: 2.5rem;
   font-family: var(--marrow-font-title);
   font-size: 2rem;
   font-weight: 600;
   text-align: center;
   color: var(--marrow-color-text);
 }
+/* The instruction keeps the height of one line when it is empty (during a journey), so the play area does not change
+   size when the line clears and fills again. */
 .garden-instruction {
+  flex: none;
+  min-height: 2.25rem;
+  line-height: 2.25rem;
   margin: 0.5rem 0;
   font-family: var(--marrow-font-ui);
   font-size: 1.75rem;
