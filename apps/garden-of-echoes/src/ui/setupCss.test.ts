@@ -41,7 +41,7 @@ describe('setup stylesheet (requirements 24.1, 24.3)', () => {
   });
 
   it('5.3: every panel is night with the 35% border, radius 16 px and a lanternWarm glow', () => {
-    for (const selector of ['.garden-panel', '.garden-home', '.garden-setup', '.garden-no-slot', '.garden-theme .marrow-panel']) {
+    for (const selector of ['.garden-panel', '.garden-setup', '.garden-no-slot', '.garden-theme .marrow-panel']) {
       const rule = rulesFor(selector);
       expect(rule, selector).toMatch(/background:\s*var\(--marrow-color-surface\)/);
       expect(rule, selector).toMatch(/border:\s*1px solid var\(--marrow-color-border\)/);

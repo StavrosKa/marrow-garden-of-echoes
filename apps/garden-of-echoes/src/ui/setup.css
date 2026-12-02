@@ -2,7 +2,6 @@
    token of theme.css, so the contrast checks of theme.contrast.test.ts cover these screens too. The text is 16 px or
    more (Req 24.3). */
 
-.garden-home,
 .garden-setup,
 .garden-no-slot {
   display: grid;
@@ -17,9 +16,8 @@
  * The candle-lit panel (art-and-motion.md, "Interface tokens"; art-and-theme Req 5.3): night, a 1 px lanternWarm border at
  * 35% (--marrow-color-border), radius 16 px and a soft lanternWarm glow. The app's own panels and marrow's .marrow-panel
  * (hand choice, calibration, tracking-lost) take the same rule; marrow has no property for the glow, so the app styles
- * the class, and nothing under packages/ changes.
+ * the class, and nothing under packages/ changes. Home's panel is a .garden-panel.
  */
-.garden-home,
 .garden-setup,
 .garden-no-slot,
 .garden-panel,
@@ -29,14 +27,12 @@
   border-radius: 1rem;
   box-shadow: 0 0 1.75rem rgba(240, 168, 64, 0.18), 0 0 0.25rem rgba(240, 168, 64, 0.12);
 }
-.garden-home,
 .garden-setup,
 .garden-no-slot {
   width: min(100% - 2rem, 44rem);
   box-sizing: border-box;
   margin: 2rem auto;
 }
-.garden-home h1,
 .garden-panel__title,
 .garden-theme .marrow-panel h2 {
   font-family: var(--marrow-font-title);
@@ -45,9 +41,138 @@
   color: var(--marrow-color-text);
 }
 
-.garden-home h1 {
-  font-family: var(--marrow-font-title);
+/*
+ * Home (art-and-theme Req 5.8): the backdrop fills the screen under the title and one panel. The layers are the owner's sky,
+ * hills and far trees (Home.tsx); while a file is missing the backdrop keeps its night2 placeholder colour. A night gradient
+ * darkens the bottom, so the panel and its text read on it.
+ */
+.garden-home {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* Full bleed: the backdrop covers the body's 8 px margins too. */
+  margin: -8px;
+  min-height: 100dvh;
+  padding: 1rem;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-family: var(--marrow-font-ui);
+  color: var(--marrow-color-text);
+}
+.garden-home__backdrop,
+.garden-home__particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.garden-home__backdrop {
+  z-index: 0;
+  transform-origin: 50% 70%;
+  background: var(--marrow-color-surface-2);
+}
+.garden-home__backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(11, 16, 48, 0.05) 0%, rgba(11, 16, 48, 0.35) 45%, rgba(11, 16, 48, 0.85) 80%, rgba(11, 16, 48, 1) 100%);
+}
+.garden-home__layer {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+}
+.garden-home__layer--forest-sky {
+  background-size: cover;
+  background-position: center bottom;
+}
+.garden-home__layer--forest-hills {
+  background-size: 120% auto;
+  background-position: center 78%;
+}
+.garden-home__layer--forest-fartrees-a {
+  background-size: 120% auto;
+  background-position: center 92%;
+}
+.garden-home__particles {
+  z-index: 1;
+}
+.garden-home__content {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+  width: min(100%, 40rem);
+}
+/* The game title: large, in the title font, lanternWarm with a thick night outline and a soft drop shadow. */
+.garden-home__title {
   margin: 0;
+  font-family: var(--marrow-font-title);
+  font-weight: 600;
+  font-size: clamp(2.75rem, 11vw, 6rem);
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--marrow-color-accent);
+  -webkit-text-stroke: 0.08em var(--marrow-color-bg);
+  paint-order: stroke fill;
+  text-shadow: 0 0.06em 0.18em rgba(11, 16, 48, 0.85);
+}
+.garden-home__panel {
+  width: 100%;
+  box-sizing: border-box;
+  justify-items: center;
+  text-align: center;
+}
+.garden-home__panel .garden-actions {
+  justify-content: center;
+}
+.garden-home__panel .garden-how {
+  justify-self: center;
+  text-align: center;
+}
+
+/* The motion of Home runs only when the system asks for no reduced motion; in Reduced motion everything just appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .garden-home__backdrop {
+    animation: garden-home-breathe 30s ease-in-out infinite alternate;
+  }
+  .garden-home__title {
+    animation: garden-home-drop-in 900ms ease-out both;
+  }
+  .garden-home__panel {
+    animation: garden-home-rise-in 600ms ease-out 150ms both;
+  }
+}
+@keyframes garden-home-breathe {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+@keyframes garden-home-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes garden-home-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .garden-explanation {
