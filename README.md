@@ -12,7 +12,7 @@ With a camera, press Start, allow the camera, and choose one hand or both. Move 
 
 Without a camera, press Start and choose "Try without camera". Your mouse or touch pointer becomes the wisp, and the game labels this mode "Simulated input".
 
-Keyboard: Tab moves between controls, Enter or Space activates the focused control, and Escape opens Pause after Home. In Whisper Hall, Enter or Space holds the simulated pointer on the focused target.
+Keyboard: Tab moves between controls, Enter or Space activates the focused control, and Escape opens Pause after Home. Home and Pause have a Full screen button. In full screen the first Escape leaves full screen, and the next one opens Pause. In Whisper Hall, Enter or Space holds the simulated pointer on the focused target.
 
 The journey has four stages: Lantern Glade, Whisper Glade (with a choice of two paths), Whisper Hall (an echo memory challenge), and Bloom, where you draw plants in the air and save the garden in your browser.
 

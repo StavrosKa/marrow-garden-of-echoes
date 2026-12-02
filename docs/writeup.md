@@ -20,7 +20,7 @@ Lantern Glade is the first stage. The player calibrates reach, then holds a hand
 
 Whisper Hall is the second level. The hall plays a short sequence of echo notes and lights, and the player repeats it. There are two rounds, of two and three echoes. Then a back door opens onto Bloom, the last stage. In Bloom the player draws plants in the air, and the garden is saved in the browser. The saved garden appears on the home page on the next visit.
 
-The player can use a webcam for hands and head, or a mouse or touch pointer, which the game labels "Simulated input". Whisper Hall also has a keyboard route: Enter or Space holds the pointer on the focused target. Video is processed on the device and is never stored or sent. The game is made for a laptop or desktop with a webcam. On a phone the page opens, but the layout is not adapted and it has not been tested on a real device.
+The player can use a webcam for hands and head, or a mouse or touch pointer, which the game labels "Simulated input". Whisper Hall also has a keyboard route: Enter or Space holds the pointer on the focused target. Home and Pause have a Full screen button. Video is processed on the device and is never stored or sent. The game is made for a laptop or desktop with a webcam. On a phone the page opens, but the layout is not adapted and it has not been tested on a real device.
 
 ## How we built it
 
