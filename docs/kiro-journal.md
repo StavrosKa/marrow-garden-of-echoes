@@ -3014,3 +3014,10 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Tool: Claude Code (Sonnet 5.5), not Kiro. The owner asked for each change. These are Claude's edits to files that Kiro wrote, and they are listed here so the write-up stays honest.
 - Changed: `docs/writeup.md` (the credits sentence now gives the Kiro account page figure, 3,965.65 of 4,000 used on 2026-12-02, and says the journal has no per-task credits; one sentence that the game is made for a laptop or desktop with a webcam and is not adapted for phones, which a check at 375 by 812 and 812 by 375 showed opens and starts the mouse mode); `README.md` (the same phone sentence, and the home screen picture `docs/home.png`, a 1280 by 720 capture of the public URL taken with `npx playwright screenshot`); `.kiro/steering/performance-budget.md` (the dangling "until that file says otherwise").
 - Gates: documentation, steering text and one PNG only; no code changed, so the checks were not re-run.
+
+## 2026-12-02 - architecture.md: the session, Lantern Glade, Whisper Glade and the saved garden
+
+- Tool: Claude Code (Sonnet 5.5), not Kiro. The owner asked for it. Documentation only; no code changed.
+- Changed: `docs/architecture.md` has four new sections after Bloom: the session (route, machine, setup flow, calibration, the input of one frame, the stage driver, content), Lantern Glade, Whisper Glade and the saved garden (key, format, what it holds). The text was written from `session/machine.ts`, `stageOrder.ts`, `setupState.ts`, `calibrationDemand.ts`, `inputFrame.ts`, `lowRate.ts`, `stageDriver.ts`, `stages/lantern-glade`, `stages/whisper-glade`, `stages/shared`, `stages/bloom/saveFormat.ts` and `gardenStore.ts`.
+- Known leftover: the Bloom section still says the Bloom backdrop is a placeholder "until `bloom-backdrop` and `bloom-ground` arrive". Both files are now in `public/art`. Not changed in this entry.
+- Gates: no code changed, so typecheck, lint and the tests were not re-run.

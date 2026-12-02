@@ -115,3 +115,37 @@ Bloom is built by the bloom-garden spec (`.kiro/specs/bloom-garden`), written wi
 - **Simulation.** `dev/simulate/runSession.ts` draws three strokes in Bloom for every profile, with the other wrist inside the area and a one-frame tracking gap in some strokes, saves, and checks the invariants of `dev/simulate/bloomInvariants.ts` (a plant holds only the points of the run that closed; a save round-trips).
 
 Differences from the bloom-garden design: the plants are painted like the hall's decoration, not by a React `BloomLayer.tsx`; Bloom has one steady row of buttons (Stop and "Draw a line" are disabled outside drawing mode), so the play area never moves; the control `epoch` is an addition, found by the simulator (without it Draw could not be selected a second time).
+
+## The session (the whole game)
+
+The game is one session that walks a fixed route. The garden-level spec (`.kiro/specs/garden-level`) built the parts below.
+
+- **The route** (`session/stageOrder.ts`) is data: Lantern Glade, journey A, Whisper Glade, journey B, the hall door (a gated travel), Whisper Hall, the garden door, Bloom. The four stage ids are used unchanged in code, content, URLs and tests, and `?start=<stage>` begins at one of them.
+- **The session machine** (`session/machine.ts`) is a pure reducer, `stepSession(state, event, input)`, that returns the next state and its effects. It reads no clock and no randomness, and it knows nothing about what a stage holds. The phases are `SETUP`, `CALIBRATING`, `ENTERING`, `PLAYING`, `CELEBRATING`, `TRAVELLING`, `AT_DOOR`, `BLOOM` and `SAVED`. The events are `setupDone`, `calibrated`, `startAt`, `stageCompleted`, `doorOpened` and `gardenSaved`. A step makes at most one transition, and a step that makes one adds no time. Pause and a tracking hold stop its timers.
+- **The setup flow** (`session/setupState.ts`) is a second pure reducer over the screens Home, camera permission, hand choice, calibration, the stage and the no-usable-slot screen. The camera is requested only from the click of "Use the camera". A camera that is denied or missing enters simulated input at once, and the stage then shows the label "Simulated input".
+- **Calibration** runs once, before the first stage. Its demand (`session/calibrationDemand.ts`) is the slots of the stage that needs the most targets at once, the four lanterns, projected at the rest view as `placeRound` projects them.
+- **The input of one frame** (`session/inputFrame.ts`) is shared with the input playground: presence time, the new pose frame, tracking, the head view, the pointer filter, calibration and the one mapping, in that order. The dwell and the stage rules run after it, on the screen pointers it gives. `session/lowRate.ts` counts delivered pose frames and, once per session, says when the quiet hint "More light, face the window." is due. It never changes a target size.
+- **The stage driver** (`session/stageDriver.ts`) is the per-frame glue, `stepGarden`, also pure. It has one stage kind for each stage: `lantern`, `whisper`, `hall-door`, `hall` and `bloom`. A round is placed once, through `stages/shared/placeRound.ts`, into the player's comfort region, and the help levels are read once per round by `session/roundSnapshot.ts`, so a change during a round never reaches it. The seeded generator of the session orders the Whisper Glade presentations and gives Bloom its stage seed.
+- **Content** of each stage is a `content.json` with a version and a validator that names the broken field, and one test per stage (`registerContract`) breaks the shipped file in several ways and checks that each one is reported. Authored slots are points in world space (`x`, `y`, `depth`, `anchor`), and `shared/slots.ts` reads them.
+
+## Lantern Glade (level 1, first stage)
+
+The first stage starts the session and is the only one that waits in `ENTERING` for its title.
+
+- **`stages/lantern-glade/rules.ts`** is pure and reads no clock, no randomness and no help level. `createLanternGlade` takes the content and a placed round with at least four slots, and `stepLanternGlade` lights the active lantern when it is selected. There are four lanterns with the notes C4, D4, E4 and G4. Each lit lantern reveals one patch of colour, and the fourth completes the stage and lights the path. The rule holds no text; the line shown is a copy key that the driver looks up.
+- **`content.json`** gives the four candidate slots in world space and the two copy keys, `lantern.first` and `lantern.next`.
+- **`scene.ts`** turns the state into Scene Manager targets: each lantern sits at its placed point and uses the unlit or lit sprite. The logic does not change when the sprites change.
+- Lanterns are shown one at a time. If the player's reach gives fewer than four distinct slots, a lantern may reuse a slot after the hand has left it, and the driver holds the next lantern back while the hand stays on that point (garden-level requirement 10.5). Whisper Glade needs two distinct points and has no such fallback.
+
+## Whisper Glade (level 1, second stage)
+
+The second stage is an attention round, and then a choice of path.
+
+- **`stages/whisper-glade/rules.ts`** wraps the attention round of `marrow/challenges`. There are two spirits, the blue drop and the gold leaf, and two blocks of three presentations. Each block has a rule that says which spirit to select and which to let pass, and a demonstration comes between the blocks. A seeded generator orders the presentations inside each block. Selecting the wrong spirit is a mistake, and "Continue with help" ends a demonstration and completes the presentation with help.
+- **`pathChoice.ts`** opens when the attention round has finished. There are two targets: the fireflies on the left and the candles on the right, and either hand can select either one. The choice is stored only as the dressing of journey B and changes nothing else. The journey B segment is the same for both options.
+- Choosing a path completes the stage. The driver emits `pathChosen` with the option, and the session moves on to journey B.
+- **`content.json`** gives the two spirit slots, the two path slots and the blocks.
+
+## The saved garden
+
+Bloom keeps one value in the browser's `localStorage`, under the key `marrow.gardenOfEchoes.garden` (`stages/bloom/gardenStore.ts`). The value is `{ "v": 1, "strokes": [ { "p": [[x, y], ...], "s": seed, "c": colour } ] }` (`stages/bloom/saveFormat.ts`). It holds the version and, for each stroke, its points, a seed and a palette colour. It holds no camera data, pose, timing or calibration. A saved garden is read whole or not at all, and a store that throws is turned into a plain result, so nothing reaches the player as an error. "Saved" is shown only after the value has been read back. Home reads the same key to show the saved plants.
