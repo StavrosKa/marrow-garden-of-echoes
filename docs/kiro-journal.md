@@ -2907,3 +2907,8 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Seen in Playwright screenshots at 1280 x 720 and 360 x 740 (the Browser pane was hidden): the painted backdrop with the moon and trees, the outlined title, the panel with Start and "Try without camera"; the `home.how` line was left-aligned at first and is now centred.
 - Tests: `Home.look.test.tsx` (jsdom: the three backdrop layers in order and hidden from assistive technology, the empty particle canvas, the title, the panel with its texts and buttons in order and Start as the primary), `homeCss.test.ts` (the title's colour and night stroke and the lanternWarm on night contrast, every animation inside the no-preference media query, the breathing keyframes), `tests/e2e/home.spec.ts` (at 360 and 1280 px the title and both buttons are visible and inside the window, no sideways scroll, and no request to a font host).
 - Gates: typecheck and lint exit 0; `npm test` 208 files, 2287 tests passed; `npm run test:e2e -- --workers=1`: 33 passed (9.7 min).
+
+## 2026-12-02 - art-and-theme task 2, the owner's visual check
+
+- Tool: Claude Code (Opus 5.5). No code changed.
+- The owner ran T1 to T6 on `npm run dev` at http://localhost:5173/garden/ (Home; Tab through Home, setup and Pause; Lantern Glade with the mouse; Pause; the camera run with tracking-lost; Reduced motion) and reported: "all good" (2026-12-02). No step failed and no change was asked for.
