@@ -296,13 +296,44 @@
 }
 /* The stage's text: the level title (a title face, Req 9.4), the in-world instruction (28 px or more) and the help
    offer. All use theme tokens. */
-/* The stage is one column as tall as the window inside the body's 8 px margins: the rows of text and buttons take
-   their own height, and the play area's frame takes the rest (PlayArea.tsx), so the play area fits whatever rows the
-   stage shows. */
+/* The stage fills the whole window. The play area's frame covers it (PlayArea.tsx), and the rows of text and buttons
+   float over the top of the scene in .garden-hud, so the scene never changes size when a row shows or clears. */
 .garden-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+.garden-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 16px);
+  align-items: center;
+  pointer-events: none;
+}
+.garden-hud button {
+  pointer-events: auto;
+}
+.garden-stage > .garden-label {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.75rem;
+  z-index: 2;
+  margin: 0;
+  color: var(--marrow-color-text);
+  pointer-events: none;
+}
+.garden-hud .garden-title,
+.garden-hud .garden-instruction,
+.garden-hud .garden-help,
+.garden-stage > .garden-label {
+  text-shadow: 0 0 6px rgb(0 0 0 / 85%), 0 1px 2px rgb(0 0 0 / 90%);
+}
+.garden-stage > .garden-overlay {
+  z-index: 10;
 }
 /* The title's row keeps its height when no title shows, so a fading title never moves the play area. */
 .garden-title-slot {

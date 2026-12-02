@@ -755,6 +755,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       data-live-head-x={state?.view.live.x ?? 0}
     >
       {props.camera ? null : <p className="garden-label">{textOf('label.simulated')}</p>}
+      {/* The rows of text and buttons float over the top of the scene, which fills the window. */}
+      <div className="garden-hud">
       {/* The title's row is always there, empty when no title shows, so the play area never moves when a title fades
           out (garden-level Req 13.1). */}
       <div className="garden-title-slot">
@@ -843,6 +845,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           )}
         </div>
       )}
+      </div>
       <PlayArea aspect={ASPECT} areaRef={playRef} onPointerDown={() => audioRef.current?.start({ kind: 'pointerdown' })}>
         <svg
           ref={bloomSvgRef}
