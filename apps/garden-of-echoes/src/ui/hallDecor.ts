@@ -9,7 +9,7 @@ import { worldToScreen, type ProjectionFrame, type View } from 'world-view';
 import { travelDistanceOf } from '../session/machine';
 import { drawnTargetsOf, placeholderPointOf, type GardenState } from '../session/stageDriver';
 import { spriteSlot } from '../scene/spriteSlot';
-import { artCssOf } from '../scene/artStore';
+import { artCssOf, artOf } from '../scene/artStore';
 import { ECHO_IMAGE } from '../scene/targetArt';
 import type { EchoMark, WhisperHallContent } from '../stages/whisper-hall/content';
 import { backDoorView, entranceDoorView, type DoorView } from '../stages/whisper-hall/backDoor';
@@ -26,6 +26,11 @@ const WARM_WASH_ALPHA = 0.28;
 const CANDLE_RADIUS = 0.022;
 /** The mark of an echo object is this share of its hit radius across. */
 const MARK_SHARE = 1.3;
+/**
+ * Over the owner's orb the mark is smaller, so the orb and its swirl show around it (owner's choice, 2026-12-02); it stays the
+ * size of a hit radius across, large enough to tell the shapes apart (hall-level Req 9.3).
+ */
+const MARK_SHARE_ON_ORB = 0.5;
 /** The doorway light of an open door: the glow of `lanternGlow` at its fullest. */
 const DOORWAY_ALPHA = 0.6;
 /** The owner's candle is drawn this much larger than the placeholder, since its file has a margin around the candle. */
@@ -258,6 +263,8 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
     });
   }
 
+  // The scene draws the echo objects as the owner's orb once it has loaded (scene/targetArt.ts).
+  const orbShown = artOf('echo-orb') !== undefined;
   for (const target of drawnTargetsOf(state, frame, state.view.interaction)) {
     if (target.shape !== 'echo' || target.centre === null) continue;
     const mark = content.echoes.objects[target.index]?.mark;
@@ -286,8 +293,10 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
         },
       });
     }
-    const colour = cssColour(target.lit ? colourNumber('lanternGlow') : colourNumber('grey5'));
-    const size = target.radius * 2 * MARK_SHARE;
+    // Over the orb an unlit mark is bone with a thin night shadow, so it reads against the violet swirl.
+    const colour = cssColour(target.lit ? colourNumber('lanternGlow') : colourNumber(orbShown ? 'bone' : 'grey5'));
+    const unlitFilter = orbShown ? `drop-shadow(0 0 0.3vmin ${cssColour(colourNumber('night'))})` : 'none';
+    const size = target.radius * 2 * (orbShown ? MARK_SHARE_ON_ORB : MARK_SHARE);
     items.push({
       key: `mark-${target.id}`,
       attributes: { 'data-mark': mark, 'data-for': target.id, 'data-lit': target.lit ? 'yes' : 'no', 'aria-hidden': 'true' },
@@ -300,7 +309,7 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
         transform: 'translate(-50%, -50%)',
         'pointer-events': 'none',
         transition: TRANSITION,
-        filter: target.lit ? `drop-shadow(0 0 1.4vmin ${cssColour(colourNumber('lanternGlow'))})` : 'none',
+        filter: target.lit ? `drop-shadow(0 0 1.4vmin ${cssColour(colourNumber('lanternGlow'))})` : unlitFilter,
         ...markStyle(mark, colour),
       },
     });

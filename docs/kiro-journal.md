@@ -2857,3 +2857,11 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Open item for the owner: the diamond and triangle shape marks are filled shapes the size of the orb and cover it; only the ring lets the orb show. The front door is in colour in a grey scene (DOM art has no grey version).
 - Tests: `scene/targetArt.test.ts`, `ui/hallDecor.art.test.ts` (the art store stubbed), a marker case in `GardenStage.markers.test.ts`, and two cases in `sceneBands.test.ts` (the props clear of every lantern, spirit and path slot; the hall exterior only in the Whisper Glade).
 - Gates: typecheck and lint exit 0; `npm test` 202 files, 2263 tests passed; `npm run test:e2e -- --workers=1`: 31 passed (12.3 min).
+
+## 2026-12-02 - smaller echo marks over the owner's orb
+
+- Tool: Claude Code (Opus 5.5). The owner chose "smaller marks" for the open item of the entry above.
+- `ui/hallDecor.ts`: when the orb image has loaded, each shape mark is one hit radius across (`MARK_SHARE_ON_ORB`, 0.5 of the diameter; it was 1.3), so the orb and its swirl show around it. An unlit mark over the orb is `bone` with a thin `night` drop-shadow, since grey5 was lost against the violet swirl and the ring could not be seen; a lit mark keeps `lanternGlow` and its glow. Without the orb image the marks are as before.
+- Seen in the browser (simulated input, `?start=whisper-hall`): ring, diamond and triangle each readable inside its orb, the lit one amber.
+- Test: `hallDecor.art.test.ts`, the mark over the orb is less than half its width without the orb and keeps its shape.
+- Gates: typecheck and lint exit 0; `npm test` 202 files, 2264 tests passed; `npm run test:e2e -- --workers=1`: 31 passed (12.3 min).

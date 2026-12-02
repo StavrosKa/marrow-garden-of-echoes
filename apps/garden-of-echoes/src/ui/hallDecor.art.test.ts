@@ -25,6 +25,7 @@ vi.mock('../scene/artStore', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../scene/artStore')>();
   return {
     ...actual,
+    artOf: (name: ArtName) => (loaded.has(name) ? { colour: {}, grey: undefined, width: 512, height: 512, flipX: false } : undefined),
     artCssOf: (name: ArtName) => (loaded.has(name) ? { url: `url("/art/${name}.webp")`, width: name.startsWith('candle') ? 256 : 907, height: name.startsWith('candle') ? 512 : 1400 } : undefined),
   };
 });
@@ -105,6 +106,19 @@ describe('the hall decoration with the owner art (art-and-theme task 4)', () => 
       expect(order.indexOf(`swirl-${object.stem}`)).toBeGreaterThanOrEqual(0);
       expect(order.indexOf(`swirl-${object.stem}`)).toBeLessThan(order.indexOf(`mark-${object.stem}`));
       expect(item(items, `swirl-${object.stem}`)?.attributes['data-angle']).toBe(swirlAngle(3000, 'full').toFixed(1));
+    }
+  });
+});
+
+describe('the shape marks over the orb', () => {
+  it('over the owner orb each mark is smaller, so the orb shows around it, and keeps its shape', () => {
+    const width = (items: readonly LayerItem[], stem: string) => Number.parseFloat(item(items, `mark-${stem}`)?.style.width ?? 'NaN');
+    const without = decorOf(inHall());
+    loaded.add('echo-orb');
+    const over = decorOf(inHall());
+    for (const object of hall.echoes.objects) {
+      expect(width(over, object.stem)).toBeLessThan(width(without, object.stem) / 2);
+      expect(item(over, `mark-${object.stem}`)?.attributes['data-mark']).toBe(object.mark);
     }
   });
 });
