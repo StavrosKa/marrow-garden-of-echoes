@@ -53,6 +53,7 @@ import whisperHallJson from '../stages/whisper-hall/content.json';
 import { loadBloom } from '../stages/bloom/content';
 import bloomJson from '../stages/bloom/content.json';
 import { lanternColoursOf } from '../stages/lantern-glade/scene';
+import { hasWhisperArt } from '../stages/whisper-glade/scene';
 import { colourNumber, theme } from './theme';
 import {
   backdropOf,
@@ -124,7 +125,10 @@ export function stageHeadScale(motion: MotionLevel, stage: GardenState['stage'])
   return headScaleOf(motion) * (stage?.kind === 'hall' ? HALL_TUNING.hallHeadScale : 1);
 }
 
-export function markerStyleOf(shape: DrawnTarget['shape']): CSSProperties {
+export function markerStyleOf(shape: DrawnTarget['shape'], art = false): CSSProperties {
+  // Once a whisper target's own image has loaded, the scene draws it with its symbol (art-and-theme task 4), so the marker
+  // only holds the place, as a lantern's does.
+  if (art) return { opacity: 0 };
   switch (shape) {
     case 'lantern':
       return { opacity: 0 };
@@ -854,7 +858,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
                 transform: CENTRED,
                 borderRadius: '50%',
                 pointerEvents: 'none',
-                ...markerStyleOf(target.shape),
+                ...markerStyleOf(target.shape, hasWhisperArt(target.shape)),
               }}
             />
           ),

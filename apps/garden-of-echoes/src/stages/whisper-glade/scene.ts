@@ -4,6 +4,8 @@
 import type { SceneTarget } from 'world-view/pixi';
 import type { GardenState, WhisperShape } from '../../session/stageDriver';
 import { spriteSlot, type SpriteName } from '../../scene/spriteSlot';
+import { SPIRIT_IMAGE, withTargetArt } from '../../scene/targetArt';
+import { LANTERN_GLOW, LANTERN_IMAGE } from '../lantern-glade/scene';
 
 /** The sprite of a whisper target. The blue drop is spirit-blue, the gold leaf spirit-gold; the path options use the lantern sprites. */
 export function spriteOfShape(shape: WhisperShape): SpriteName {
@@ -19,6 +21,12 @@ export function spriteOfShape(shape: WhisperShape): SpriteName {
   }
 }
 
+/** Whether a marker shape is a whisper target whose image has loaded, so the scene draws it with its symbol. */
+export function hasWhisperArt(shape: string): boolean {
+  if (shape !== 'drop' && shape !== 'leaf' && shape !== 'fireflies' && shape !== 'candles') return false;
+  return spriteSlot(spriteOfShape(shape)).image !== undefined;
+}
+
 /** The colour of a sprite slot's placeholder. */
 function colourOf(name: SpriteName): number {
   return spriteSlot(name).drawable[0]?.colour ?? 0;
@@ -32,11 +40,30 @@ export function whisperSceneTargets(state: GardenState): SceneTarget[] {
   const stage = state.stage;
   const placed = state.placed;
   if (stage === null || stage.kind !== 'whisper' || placed === null) return [];
-  return stage.targets.flatMap((target) =>
-    placed.points.includes(target.point)
-      ? [{ id: target.id, point: target.point, r: placed.snapshot.radius, colour: colourOf(spriteOfShape(target.shape)) }]
-      : [],
-  );
+  return stage.targets.flatMap((target) => {
+    if (!placed.points.includes(target.point)) return [];
+    const name = spriteOfShape(target.shape);
+    const disc: SceneTarget = { id: target.id, point: target.point, r: placed.snapshot.radius, colour: colourOf(name) };
+    return [withSpriteArt(disc, name)];
+  });
+}
+
+/**
+ * The owner's image of a whisper target once it has loaded (art-and-theme task 4): a spirit is centred on its point, and a path
+ * option is drawn as the lantern it borrows, with the lit lantern's glow. Without the file the disc stays.
+ */
+export function withSpriteArt(target: SceneTarget, name: SpriteName): SceneTarget {
+  switch (name) {
+    case 'spirit-blue':
+    case 'spirit-gold':
+      return withTargetArt(target, name, SPIRIT_IMAGE);
+    case 'lantern-lit':
+      return withTargetArt(target, name, LANTERN_IMAGE, LANTERN_GLOW);
+    case 'lantern-unlit':
+      return withTargetArt(target, name, LANTERN_IMAGE);
+    default:
+      return target;
+  }
 }
 
 /** A key of the Whisper Glade targets that changes when the placement changes, so the scene is updated only then. */

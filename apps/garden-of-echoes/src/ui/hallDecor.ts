@@ -9,6 +9,8 @@ import { worldToScreen, type ProjectionFrame, type View } from 'world-view';
 import { travelDistanceOf } from '../session/machine';
 import { drawnTargetsOf, placeholderPointOf, type GardenState } from '../session/stageDriver';
 import { spriteSlot } from '../scene/spriteSlot';
+import { artCssOf } from '../scene/artStore';
+import { ECHO_IMAGE } from '../scene/targetArt';
 import type { EchoMark, WhisperHallContent } from '../stages/whisper-hall/content';
 import { backDoorView, entranceDoorView, type DoorView } from '../stages/whisper-hall/backDoor';
 import { candleLight, warmthLevel, type HallLighting } from '../stages/whisper-hall/lighting';
@@ -26,6 +28,19 @@ const CANDLE_RADIUS = 0.022;
 const MARK_SHARE = 1.3;
 /** The doorway light of an open door: the glow of `lanternGlow` at its fullest. */
 const DOORWAY_ALPHA = 0.6;
+/** The owner's candle is drawn this much larger than the placeholder, since its file has a margin around the candle. */
+const CANDLE_ART_SCALE = 1.4;
+/** One turn of the echo swirl in Full motion, in session milliseconds; Gentle turns at half the speed. */
+const SWIRL_TURN_MS = 12000;
+/** The opacity of the swirl of an echo object that is not lit. */
+const SWIRL_DIM = 0.7;
+
+/** The swirl's angle in degrees: one turn per SWIRL_TURN_MS of session time, half as fast in Gentle, still in Reduced. */
+export function swirlAngle(sessionMs: number, motion: MotionLevel): number {
+  if (motion === 'reduced') return 0;
+  const speed = motion === 'gentle' ? 0.5 : 1;
+  return (((sessionMs * speed) / SWIRL_TURN_MS) * 360) % 360;
+}
 
 export interface HallDecorInput {
   readonly state: GardenState;
@@ -63,10 +78,77 @@ interface DoorBox {
 const ENTRANCE_BOX: DoorBox = { left: 41, top: 18, width: 18, height: 70 };
 const BACK_BOX: DoorBox = { left: 45, top: 40, width: 10, height: 44 };
 
+/** The art files of each door, and the opening of its leaf in the file (0 to 1 on each axis, measured on the delivered files). */
+const DOOR_ART = {
+  entrance: { frame: 'hall-door-frame', leaf: 'hall-door-leaf', opening: { x0: 0.293, y0: 0.242, x1: 0.703, y1: 0.939 } },
+  back: { frame: 'hall-backdoor-frame', leaf: 'hall-backdoor-leaf', opening: { x0: 0.216, y0: 0.124, x1: 0.792, y1: 0.931 } },
+} as const;
+
+/**
+ * The owner's door (art-and-theme task 4), as three elements: the doorway light in the opening, the leaf, which narrows from
+ * its hinge at the left of the opening, and the frame over both. The box keeps its width and its bottom, and its height
+ * follows the file's ratio. Undefined until both files have loaded.
+ */
+function doorArtItems(id: 'entrance' | 'back', box: DoorBox, view: DoorView, motion: MotionLevel, aspect: number): LayerItem[] | undefined {
+  const files = DOOR_ART[id];
+  const frameArt = artCssOf(files.frame);
+  const leafArt = artCssOf(files.leaf);
+  if (frameArt === undefined || leafArt === undefined) return undefined;
+  const fitted = Math.min(box.height, ((box.width / PERCENT) * aspect * PERCENT) / (frameArt.width / frameArt.height));
+  const top = box.top + box.height - fitted;
+  const { opening } = files;
+  const place = (left: number, y: number, width: number, height: number) => ({
+    position: 'absolute',
+    left: `${left}%`,
+    top: `${y}%`,
+    width: `${width}%`,
+    height: `${height}%`,
+    'pointer-events': 'none',
+  });
+  const open = view.leaf.toFixed(2);
+  const picture = (url: string) => ({ 'background-image': url, 'background-size': '100% 100%', 'background-repeat': 'no-repeat' });
+  return [
+    {
+      key: `door-${id}`,
+      attributes: { 'data-door': id, 'data-open': open, 'data-glow': view.glow.toFixed(2), 'data-motion': motion, 'data-art': 'yes', 'aria-hidden': 'true' },
+      style: {
+        ...place(
+          box.left + box.width * opening.x0,
+          top + fitted * opening.y0,
+          box.width * (opening.x1 - opening.x0),
+          fitted * (opening.y1 - opening.y0),
+        ),
+        'border-radius': '50% 50% 0 0 / 30% 30% 0 0',
+        'background-color': rgba(colourNumber('lanternGlow'), DOORWAY_ALPHA * view.glow),
+        transition: TRANSITION,
+      },
+    },
+    {
+      key: `door-${id}-leaf`,
+      attributes: { 'data-door-leaf': id, 'data-open': open, 'aria-hidden': 'true' },
+      style: {
+        ...place(box.left, top, box.width, fitted),
+        ...picture(leafArt.url),
+        'transform-origin': `${(opening.x0 * PERCENT).toFixed(1)}% center`,
+        transform: `scaleX(${(1 - view.leaf).toFixed(3)})`,
+        opacity: view.leaf >= 1 ? '0' : '1',
+        transition: TRANSITION,
+      },
+    },
+    {
+      key: `door-${id}-frame`,
+      attributes: { 'data-door-frame': id, 'aria-hidden': 'true' },
+      style: { ...place(box.left, top, box.width, fitted), ...picture(frameArt.url) },
+    },
+  ];
+}
+
 /** The frame and the leaf of one door, as two elements: the leaf narrows from its hinge as the door opens. */
-function doorItems(id: 'entrance' | 'back', box: DoorBox, view: DoorView, motion: MotionLevel): LayerItem[] {
-  const frameColour = spriteSlot('hall-backdoor-frame').drawable[0]?.colour ?? colourNumber('grey4');
-  const leafColour = spriteSlot('hall-backdoor-leaf').drawable[0]?.colour ?? colourNumber('grey2');
+function doorItems(id: 'entrance' | 'back', box: DoorBox, view: DoorView, motion: MotionLevel, aspect: number): LayerItem[] {
+  const art = doorArtItems(id, box, view, motion, aspect);
+  if (art !== undefined) return art;
+  const frameColour = spriteSlot(DOOR_ART[id].frame).drawable[0]?.colour ?? colourNumber('grey4');
+  const leafColour = spriteSlot(DOOR_ART[id].leaf).drawable[0]?.colour ?? colourNumber('grey2');
   const place = {
     position: 'absolute',
     left: `${box.left}%`,
@@ -140,29 +222,37 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
         background: `radial-gradient(ellipse at 50% 80%, ${rgba(colourNumber('lanternWarm'), WARM_WASH_ALPHA * warmth)} 0%, ${rgba(colourNumber('lanternWarm'), 0)} 75%)`,
       },
     });
-    items.push(...doorItems('back', BACK_BOX, back, motion));
+    items.push(...doorItems('back', BACK_BOX, back, motion, frame.aspect));
     const unlit = spriteSlot('candle-unlit').drawable[0]?.colour ?? colourNumber('grey6');
     const litColour = spriteSlot('candle-lit').drawable[0]?.colour ?? colourNumber('lanternWarm');
+    const unlitArt = artCssOf('candle-unlit');
+    const litArt = artCssOf('candle-lit');
     content.candles.slots.forEach((slot, index) => {
       const at = worldToScreen(placeholderPointOf(slot), view, frame);
       if (at === null) return;
       const light = candleLight(lighting, index, sessionMs, motion);
       const lit = light > 0;
       const colour = lit ? clampedColour(unclippedLight(litColour, light, 1)) : unlit;
+      const art = lit ? litArt : unlitArt;
+      const scale = art === undefined ? 1 : CANDLE_ART_SCALE;
+      const glow = rgba(colourNumber('lanternGlow'), 0.55 * Math.min(1, light));
+      // The owner's candle (art-and-theme task 4): the lit or the unlit file, with the light as a glow around its shape.
+      const look: Record<string, string> =
+        art === undefined
+          ? { 'border-radius': '0.2em', 'background-color': cssColour(colour), 'box-shadow': lit ? `0 0 1.6vmin ${glow}` : 'none' }
+          : { 'background-image': art.url, 'background-size': '100% 100%', 'background-repeat': 'no-repeat', filter: lit ? `drop-shadow(0 0 1.6vmin ${glow})` : 'none' };
       items.push({
         key: `candle-${index}`,
-        attributes: { 'data-candle': String(index), 'data-lit': lit ? 'yes' : 'no', 'data-light': light.toFixed(2), 'aria-hidden': 'true' },
+        attributes: { 'data-candle': String(index), 'data-lit': lit ? 'yes' : 'no', 'data-light': light.toFixed(2), 'data-art': art === undefined ? 'no' : 'yes', 'aria-hidden': 'true' },
         style: {
           position: 'absolute',
           left: `${(at.x / frame.aspect) * PERCENT}%`,
           top: `${at.y * PERCENT}%`,
-          width: `${((CANDLE_RADIUS * 2) / frame.aspect) * PERCENT}%`,
-          height: `${CANDLE_RADIUS * 2 * PERCENT * 2}%`,
+          width: `${((CANDLE_RADIUS * 2 * scale) / frame.aspect) * PERCENT}%`,
+          height: `${CANDLE_RADIUS * 2 * scale * PERCENT * 2}%`,
           transform: 'translate(-50%, -50%)',
           'pointer-events': 'none',
-          'border-radius': '0.2em',
-          'background-color': cssColour(colour),
-          'box-shadow': lit ? `0 0 1.6vmin ${rgba(colourNumber('lanternGlow'), 0.55 * Math.min(1, light))}` : 'none',
+          ...look,
         },
       });
     });
@@ -172,6 +262,30 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
     if (target.shape !== 'echo' || target.centre === null) continue;
     const mark = content.echoes.objects[target.index]?.mark;
     if (mark === undefined) continue;
+    const swirl = artCssOf('echo-swirl');
+    if (swirl !== undefined) {
+      // The swirl inside the orb (art-and-motion.md, "Art files"): the orb's size and centre, turned on the session clock, so
+      // Pause and the tracking hold stop it; it does not turn in Reduced motion.
+      const side = target.radius * ECHO_IMAGE.size;
+      items.push({
+        key: `swirl-${target.id}`,
+        attributes: { 'data-swirl': target.id, 'data-angle': swirlAngle(sessionMs, motion).toFixed(1), 'aria-hidden': 'true' },
+        style: {
+          position: 'absolute',
+          left: `${(target.centre.x / frame.aspect) * PERCENT}%`,
+          top: `${target.centre.y * PERCENT}%`,
+          width: `${(side * PERCENT) / frame.aspect}%`,
+          height: `${side * PERCENT}%`,
+          transform: `translate(-50%, -50%) rotate(${swirlAngle(sessionMs, motion).toFixed(1)}deg)`,
+          'pointer-events': 'none',
+          'background-image': swirl.url,
+          'background-size': '100% 100%',
+          'background-repeat': 'no-repeat',
+          opacity: target.lit ? '1' : String(SWIRL_DIM),
+          transition: `opacity ${ease}`,
+        },
+      });
+    }
     const colour = cssColour(target.lit ? colourNumber('lanternGlow') : colourNumber('grey5'));
     const size = target.radius * 2 * MARK_SHARE;
     items.push({
@@ -192,7 +306,7 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
     });
   }
 
-  if (entrance.visible) items.push(...doorItems('entrance', ENTRANCE_BOX, entrance, motion));
+  if (entrance.visible) items.push(...doorItems('entrance', ENTRANCE_BOX, entrance, motion, frame.aspect));
   return items;
 }
 

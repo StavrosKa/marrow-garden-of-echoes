@@ -3,6 +3,7 @@ import { TUNING } from 'marrow/core';
 import { describe, expect, it } from 'vitest';
 import { imageRect } from 'world-view/pixi';
 import lanternContent from '../stages/lantern-glade/content.json';
+import whisperContent from '../stages/whisper-glade/content.json';
 import { artEntry, type ArtName } from './artRegistry';
 import { bandsOf, type Backdrop } from './sceneSetup';
 
@@ -20,6 +21,10 @@ const SIZE: Partial<Record<ArtName, { width: number; height: number }>> = {
   'foliage-2': { width: 1200, height: 448 },
   'foliage-3': { width: 1200, height: 640 },
   'grass-2': { width: 800, height: 280 },
+  'stones-1': { width: 600, height: 357 },
+  'stones-2': { width: 600, height: 357 },
+  'mushrooms-1': { width: 553, height: 400 },
+  'mushrooms-2': { width: 553, height: 400 },
 };
 
 /** The size of a band's file, through the registry's reuse. */
@@ -48,6 +53,31 @@ describe('foreground bands (art-and-theme 4.2)', () => {
       }
     });
   }
+
+  it('the journey props on the ground (task 4) stay out of the lantern, spirit and path slots of both glades', () => {
+    const slots = [
+      ...SLOTS,
+      ...[...whisperContent.spiritSlots, whisperContent.pathSlots.fireflies, whisperContent.pathSlots.candles].map((slot) => ({ x: slot.x, y: slot.y, r: TUNING.hitRadiusMax })),
+    ];
+    const props = ['stones-1', 'stones-2', 'mushrooms-1', 'mushrooms-2'];
+    for (const backdrop of ['lantern', 'whisper'] as const) {
+      const ground = (bandsOf(backdrop)['layer-3'] ?? []).filter((band) => props.includes(band.name));
+      expect(ground).toHaveLength(2);
+      for (const band of ground) {
+        const rect = imageRect({ source: null, ...sizeOf(band.name), ...band.art }, ASPECT);
+        for (const slot of slots) {
+          const clear = rect.x1 <= slot.x - slot.r || rect.x0 >= slot.x + slot.r || rect.y1 <= slot.y - slot.r || rect.y0 >= slot.y + slot.r;
+          expect(clear, `${band.name} ${JSON.stringify(rect)} against the slot at (${slot.x}, ${slot.y})`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('the hall stands among the far trees of the Whisper Glade only, behind the interaction layer', () => {
+    const names = (backdrop: Backdrop, layerId: string) => (bandsOf(backdrop)[layerId] ?? []).map((band) => band.name);
+    expect(names('whisper', 'layer-2')).toContain('hall-exterior');
+    for (const layerId of ['layer-0', 'layer-1', 'layer-2', 'layer-3', 'layer-4']) expect(names('lantern', layerId)).not.toContain('hall-exterior');
+  });
 
   it('fog sits behind the interaction layer', () => {
     for (const backdrop of ['lantern', 'whisper'] as const) {

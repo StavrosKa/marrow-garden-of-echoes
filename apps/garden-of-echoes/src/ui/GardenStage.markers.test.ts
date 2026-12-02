@@ -47,4 +47,11 @@ describe('stage markers (requirements 5.6, 8.1)', () => {
     }
     expect(markerStyleOf('lantern')).toEqual({ opacity: 0 });
   });
+
+  it('art-and-theme 4: once a whisper target image has loaded, its marker only holds the place, and without art it stays visible', () => {
+    for (const shape of ['drop', 'leaf', 'fireflies', 'candles'] as const) {
+      expect(markerStyleOf(shape, true)).toEqual({ opacity: 0 });
+      expect(markerStyleOf(shape, false)).toEqual(markerStyleOf(shape));
+    }
+  });
 });

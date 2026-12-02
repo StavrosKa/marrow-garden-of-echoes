@@ -85,5 +85,16 @@ export function artOf(name: ArtName): ArtImage | undefined {
   };
 }
 
+/**
+ * The coloured file of a name as a CSS url(), for the art drawn in the DOM (hallDecor), with its pixel size; undefined until
+ * it has loaded, so the caller keeps its placeholder. A reused name has no URL of its own (no DOM art reuses a file).
+ */
+export function artCssOf(name: ArtName): { readonly url: string; readonly width: number; readonly height: number } | undefined {
+  if (artEntry(name).kind !== 'file') return undefined;
+  const source = loaded.get(name);
+  if (source === undefined) return undefined;
+  return { url: `url("${source.colour.src}")`, width: source.colour.naturalWidth, height: source.colour.naturalHeight };
+}
+
 /** Every name, for tests and the debug panel. */
 export const ALL_ART_NAMES: readonly ArtName[] = ART_NAMES;

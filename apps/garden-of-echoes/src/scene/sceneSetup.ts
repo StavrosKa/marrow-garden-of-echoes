@@ -18,6 +18,7 @@ import { BLOOM_BANDS, BLOOM_LAYERS } from './bloomLayers';
 import type { ArtName } from './artRegistry';
 import { artOf } from './artStore';
 import { spriteSlot, type SpriteName } from './spriteSlot';
+import { ECHO_IMAGE, withTargetArt } from './targetArt';
 
 /** The Scene Manager's targets of the stage in progress: the lanterns, or the Whisper Glade targets, or none. */
 export function sceneTargetsOf(state: GardenState): SceneTarget[] {
@@ -49,8 +50,8 @@ function placeholderSceneTargets(state: GardenState): SceneTarget[] {
 }
 
 /**
- * The three echo objects and the replay target as plain discs, at their placed points (hall-level Req 5.1). The hall scene
- * of task 6 replaces them with the orbs, their shape marks and the candles.
+ * The three echo objects and the replay target, at their placed points (hall-level Req 5.1). An echo object is the owner's
+ * orb once it has loaded (art-and-theme task 4), with its swirl and shape mark in hallDecor; the replay target stays a disc.
  */
 function hallSceneTargets(state: GardenState): SceneTarget[] {
   const stage = state.stage;
@@ -59,7 +60,9 @@ function hallSceneTargets(state: GardenState): SceneTarget[] {
   const colour = spriteSlot('lantern-unlit').drawable[0]?.colour ?? 0;
   const lit = spriteSlot('lantern-lit').drawable[0]?.colour ?? colour;
   return [
-    ...stage.rule.items.map((id, index): SceneTarget => ({ id, point: stage.roles.echoes[index] as SceneTarget['point'], r: placed.snapshot.radius, colour })),
+    ...stage.rule.items.map((id, index): SceneTarget =>
+      withTargetArt({ id, point: stage.roles.echoes[index] as SceneTarget['point'], r: placed.snapshot.radius, colour }, 'echo-orb', ECHO_IMAGE),
+    ),
     { id: REPLAY_TARGET_ID, point: stage.roles.replay, r: placed.snapshot.radius, colour: lit },
   ];
 }
@@ -183,6 +186,21 @@ const CORNER_BANDS: readonly LayerBand[] = [
   { name: 'grass-2', art: widthAt(0.7, 1.05, 1.02) },
 ];
 
+/**
+ * The journey props (art-and-theme task 4): a group of stones and a group of mushrooms on the ground, one on each side of the
+ * path, below the slots of both glades, so the journeys pass them. Each glade has its own pair.
+ */
+const LANTERN_PROPS: readonly LayerBand[] = [
+  { name: 'stones-1', art: widthAt(0.19, 0.35, 0.97) },
+  { name: 'mushrooms-1', art: widthAt(0.66, 0.8, 0.97) },
+];
+const WHISPER_PROPS: readonly LayerBand[] = [
+  { name: 'mushrooms-2', art: widthAt(0.2, 0.34, 0.97) },
+  { name: 'stones-2', art: widthAt(0.65, 0.81, 0.97) },
+];
+/** The hall in the distance, among the far trees at the path's vanishing point, so journey B walks towards it (art-and-motion.md, "Travel"). */
+const HALL_EXTERIOR_BAND: LayerBand = { name: 'hall-exterior', art: widthAt(0.42, 0.58, 0.53) };
+
 /** The bands of the lantern forest, by layer id (art-and-motion.md file names). */
 const FOREST_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
   'layer-0': [SKY_BAND],
@@ -197,6 +215,7 @@ const FOREST_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
   ],
   'layer-3': [
     { name: 'glade1-ground', placeholder: { slot: 'glade1-ground', bounds: { x0: 0, y0: 0.72, x1: 1, y1: 1 } }, art: widthAt(-0.1, 1.1, 1.02) },
+    ...LANTERN_PROPS,
   ],
   'layer-4': [
     { name: 'glade1-trunk-left', placeholder: { slot: 'glade1-trunk-left', bounds: { x0: 0, y0: 0, x1: 0.14, y1: 1 } }, art: trunkAt('left') },
@@ -218,10 +237,12 @@ const WHISPER_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
       placeholder: { slot: 'forest-fartrees-b', bounds: { x0: -0.1, y0: 0.48, x1: 1.1, y1: 0.8 } },
       art: widthAt(-0.1, 1.1, 0.84),
     },
+    HALL_EXTERIOR_BAND,
     ...FOG_BANDS,
   ],
   'layer-3': [
     { name: 'glade2-ground', placeholder: { slot: 'glade2-ground', bounds: { x0: 0, y0: 0.7, x1: 1, y1: 1 } }, art: widthAt(-0.1, 1.1, 1.02) },
+    ...WHISPER_PROPS,
   ],
   'layer-4': [
     { name: 'glade2-trunk-left', placeholder: { slot: 'glade2-trunk-left', bounds: { x0: 0, y0: 0, x1: 0.1, y1: 1 } }, art: trunkAt('left') },
