@@ -31,6 +31,9 @@ export const theme = Object.freeze({
   echoViolet: '#B48CF2',
   bloomPink: '#EE98C4',
   bone: '#F3EBDD',
+  // The themed interface (art-and-theme Req 5.2): secondary text (art-and-motion.md line 50) and the ember of lanternWarm (line 44).
+  boneMuted: '#B9B4C7',
+  lanternEmber: '#C27A2C',
 });
 
 export type ThemeToken = keyof typeof theme;

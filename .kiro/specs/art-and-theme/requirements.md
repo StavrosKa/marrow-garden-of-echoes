@@ -60,7 +60,18 @@ Nothing in this spec draws, generates or edits art (`art-and-motion.md`, "Look")
 
 ## Requirement 5: the themed interface (task 2)
 
-Task 2 dresses every screen as `art-and-motion.md` says in "The interface is part of the costume" and "Palette and type": fonts, candle-lit panels, buttons and focus ring, the will-o'-the-wisp pointer, the flame dwell ring, the Home screen and the level titles. Its acceptance criteria are written when task 2 starts.
+Task 2 dresses every screen as `art-and-motion.md` says in "The interface is part of the costume" and "Palette and type": fonts, candle-lit panels, buttons and focus ring, the will-o'-the-wisp pointer, the flame dwell ring, the Home screen and the level titles. The criteria below were written when task 2 started (2026-12-02, approved by the owner).
+
+**User story:** As a player, I want every menu, panel and pointer to look like part of the haunted garden, so that the interface is part of the costume and never plain browser styling.
+
+1. The app SHALL self-host Cormorant Garamond 600 and Atkinson Hyperlegible 400 and 700 as Latin woff2 files under the base path, with the SIL OFL 1.1 text beside them, and SHALL log each file in `docs/licenses.md` with its source URL, date, licence and SHA-256. No font SHALL be requested from another host.
+2. Every colour of the interface and every `--marrow-*` value SHALL come from a token of `ui/theme.ts`, each copied from a line of `art-and-motion.md`. No component file SHALL hold a hex colour.
+3. Home, setup, hand choice, calibration and its explainer, Pause, the no-usable-slot screen, tracking-lost and the end card SHALL be candle-lit panels: `night` at 0.9 or more, a 1 px `lanternWarm` border at 35%, radius 16 px and a soft `lanternWarm` glow, with `bone` text and `boneMuted` secondary text. The page behind them SHALL be `night`, never the browser's default.
+4. A primary button SHALL be `lanternWarm` with `night` text and a secondary button `night2` with `bone` text and a `lanternWarm` border. Every button SHALL show the focus ring (3 px `lanternGlow` outside a 2 px `night` gap), and it SHALL never be removed. Text SHALL be 16 px or more, buttons 18 px, the in-world instruction 28 px or more.
+5. The instruction line and the level titles SHALL sit on a band of `night` at 0.8 or more. The level title SHALL use the title font and keep its timing (garden-level Req 9.4). Pausing SHALL dim the world, and the tracking hold SHALL dim it and hold it still.
+6. Each valid pointer SHALL be a will-o'-the-wisp, in camera play and in simulated input: a `bone` core, a `lanternWarm` halo, a thin `night` outline and a short fading trail, with no trail in Reduced motion. It SHALL be drawn without a React render per frame.
+7. The dwell ring SHALL have one look for both inputs: from `lanternWarm` to its glow over a track of `bone` at 25%, readable as a progress ring at a glance. Its progress value SHALL not change.
+8. Home SHALL show a full-screen backdrop from the owner's `forest-sky`, `forest-hills` and `forest-fartrees-a` (placeholder colours while a file is missing), darkened towards the bottom, with a very slow breathing zoom in Full motion only; an empty canvas for the later particles; the game title, large, in the title font, `lanternWarm` with a `night` outline; and one panel with the camera sentence, the existing buttons and the `home.how` line, in the same order for the keyboard. The title and the panel SHALL ease in, and SHALL just appear in Reduced motion. Home SHALL stay usable in a 360 px wide window.
 
 ## Requirement 6: ambient motion (task 3)
 

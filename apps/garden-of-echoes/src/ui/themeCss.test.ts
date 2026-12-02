@@ -8,23 +8,35 @@ const CSS_NO_COMMENTS = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The fixed map from each colour property to the token it takes (design section 8, art-and-motion.md). */
 const COLOUR_TOKENS: Record<string, ThemeToken> = {
-  '--marrow-color-bg': 'grey0',
-  '--marrow-color-surface': 'grey2',
-  '--marrow-color-surface-2': 'grey3',
-  '--marrow-color-border': 'grey4',
-  '--marrow-color-text': 'grey7',
-  '--marrow-color-text-muted': 'grey6',
+  '--marrow-color-bg': 'night',
+  '--marrow-color-surface': 'night',
+  '--marrow-color-surface-2': 'night2',
+  '--marrow-color-text': 'bone',
+  '--marrow-color-text-muted': 'boneMuted',
   '--marrow-color-accent': 'lanternWarm',
-  '--marrow-color-accent-text': 'grey0',
+  '--marrow-color-accent-text': 'night',
   '--marrow-color-focus': 'lanternGlow',
   '--marrow-color-aura': 'lanternWarm',
   '--marrow-color-progress': 'lanternWarm',
-  '--marrow-color-progress-track': 'grey4',
 };
 
+/** The colour properties that take a token at an alpha (art-and-motion.md, "Interface tokens"). */
+const ALPHA_TOKENS: Record<string, { token: ThemeToken; alpha: number }> = {
+  '--marrow-color-border': { token: 'lanternWarm', alpha: 0.35 },
+  '--marrow-color-progress-track': { token: 'bone', alpha: 0.25 },
+  '--marrow-color-scrim': { token: 'night', alpha: 0.6 },
+};
+
+/** A token at an alpha as the rgba() the stylesheet writes. */
+function rgbaOf(token: ThemeToken, alpha: number): string {
+  const hex = theme[token].slice(1);
+  const [r, g, b] = [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 const FONT_STACKS: Record<string, string> = {
-  '--marrow-font-title': "Georgia, 'Times New Roman', serif",
-  '--marrow-font-ui': "'Segoe UI', system-ui, sans-serif",
+  '--marrow-font-title': "'Cormorant Garamond', Georgia, 'Times New Roman', serif",
+  '--marrow-font-ui': "'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif",
 };
 
 /** The declarations of the .garden-theme rule, as a map from property to value. */
@@ -47,12 +59,14 @@ describe('theme.css and the tokens of theme.ts', () => {
     }
   });
 
-  it('gives the scrim the grey0 token at 0.6 opacity', () => {
-    expect(declarations().get('--marrow-color-scrim')).toBe('rgba(10, 12, 20, 0.6)');
-    expect(theme.grey0).toBe('#0A0C14');
+  it('gives the border, the progress track and the scrim their token at the alpha of the steering', () => {
+    const values = declarations();
+    for (const [property, { token, alpha }] of Object.entries(ALPHA_TOKENS)) {
+      expect(values.get(property), property).toBe(rgbaOf(token, alpha));
+    }
   });
 
-  it('gives the fonts the fallback stacks of art-and-motion.md', () => {
+  it('gives the fonts the self-hosted families, each before its fallback stack of art-and-motion.md', () => {
     const values = declarations();
     for (const [property, stack] of Object.entries(FONT_STACKS)) {
       expect(values.get(property), property).toBe(stack);
@@ -61,7 +75,7 @@ describe('theme.css and the tokens of theme.ts', () => {
 
   it('declares no colour property that the tokens do not cover', () => {
     const declared = [...declarations().keys()].filter((name) => name.startsWith('--marrow-color-'));
-    expect(declared.sort()).toEqual([...Object.keys(COLOUR_TOKENS), '--marrow-color-scrim'].sort());
+    expect(declared.sort()).toEqual([...Object.keys(COLOUR_TOKENS), ...Object.keys(ALPHA_TOKENS)].sort());
   });
 
   it('sets its values on .garden-theme only, never on :root', () => {

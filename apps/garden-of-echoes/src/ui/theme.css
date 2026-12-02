@@ -1,32 +1,43 @@
 /*
- * The app's values of the --marrow-* properties (design section 8, Req 24.5). Every colour is a token of
- * theme.ts, and themeCss.test.ts checks each value against that token. Only the grey ramp and lanternWarm
- * are used, as the placeholder rule of art-and-motion.md asks; the fonts are the fallback stacks.
+ * The app's values of the --marrow-* properties (design section 8, Req 24.5; art-and-theme Req 5.2). Every colour is a
+ * token of theme.ts, alone or at an alpha, and themeCss.test.ts checks each value against that token. The palette is the
+ * one of art-and-motion.md, "Palette and type" and "Interface tokens"; the fonts are the self-hosted families of
+ * fonts.css, each with its fallback stack.
  *
- * The values sit on .garden-theme, the playground's root (ThemeProvider), not on :root. The :root defaults of
+ * The values sit on .garden-theme, the root of each screen (ThemeProvider), not on :root. The :root defaults of
  * marrow.css are set on the html element, and a value set on this element wins over the inherited one. So the
  * result does not depend on the order in which the stylesheets load. Sizes, radii and spacing are not repeated
  * here: marrow.css holds them, tied to TUNING.
  */
+@import './fonts.css';
+
 .garden-theme {
-  --marrow-color-bg: #0A0C14;
-  --marrow-color-surface: #1D2130;
-  --marrow-color-surface-2: #2E3344;
-  --marrow-color-border: #474D61;
-  --marrow-color-text: #C9CDD8;
-  --marrow-color-text-muted: #9AA0B2;
+  --marrow-color-bg: #0B1030;
+  --marrow-color-surface: #0B1030;
+  --marrow-color-surface-2: #142257;
+  --marrow-color-border: rgba(240, 168, 64, 0.35);
+  --marrow-color-text: #F3EBDD;
+  --marrow-color-text-muted: #B9B4C7;
   --marrow-color-accent: #F0A840;
-  --marrow-color-accent-text: #0A0C14;
+  --marrow-color-accent-text: #0B1030;
   --marrow-color-focus: #FFE2A0;
   --marrow-color-aura: #F0A840;
   --marrow-color-progress: #F0A840;
-  --marrow-color-progress-track: #474D61;
-  --marrow-color-scrim: rgba(10, 12, 20, 0.6);
-  --marrow-font-title: Georgia, 'Times New Roman', serif;
-  --marrow-font-ui: 'Segoe UI', system-ui, sans-serif;
+  --marrow-color-progress-track: rgba(243, 235, 221, 0.25);
+  --marrow-color-scrim: rgba(11, 16, 48, 0.6);
+  --marrow-font-title: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --marrow-font-ui: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
 
   background: var(--marrow-color-bg);
   color: var(--marrow-color-text);
   font-family: var(--marrow-font-ui);
   min-height: 100vh;
+}
+
+/* The page behind every screen and stage is night, never the browser's white (art-and-theme Req 5.3). */
+html,
+body {
+  background: #0B1030;
+  color: #F3EBDD;
+  font-family: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
 }

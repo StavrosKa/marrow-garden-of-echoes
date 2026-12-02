@@ -1,0 +1,28 @@
+/*
+ * The two families of art-and-motion.md ("Type"), self-hosted as Latin woff2 under the base path (art-and-theme Req 5.1).
+ * Vite prefixes these root URLs with the base path at build time. The files and their SIL OFL 1.1 texts are in
+ * public/fonts, and docs/licenses.md ("Fonts") logs each one with its source and hash.
+ */
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/cormorant-garamond-600-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/atkinson-hyperlegible-400-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/atkinson-hyperlegible-700-latin.woff2') format('woff2');
+}

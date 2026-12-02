@@ -2865,3 +2865,13 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Seen in the browser (simulated input, `?start=whisper-hall`): ring, diamond and triangle each readable inside its orb, the lit one amber.
 - Test: `hallDecor.art.test.ts`, the mark over the orb is less than half its width without the orb and keeps its shape.
 - Gates: typecheck and lint exit 0; `npm test` 202 files, 2264 tests passed; `npm run test:e2e -- --workers=1`: 31 passed (12.3 min).
+
+## 2026-12-02 - art-and-theme 2.1, the fonts and the theme tokens
+
+- Tool: Claude Code (Opus 5.5). The owner approved the task 2 plan, the criteria of Req 5 and the font download on 2026-12-02.
+- Step 0: Req 5 of `art-and-theme/requirements.md` said its criteria would be written when task 2 started; they are now 5.1 to 5.8 (approved). Task 2 is split into 2.1 to 2.4 in `tasks.md`, and `design.md` has section 5a.
+- Fonts: the Latin woff2 files the Google Fonts css2 API served for Cormorant Garamond 600 and Atkinson Hyperlegible 400 and 700 (about 58 KB together), in `public/fonts`, with each family's `OFL.txt` beside them (the OFL asks for the licence to go with the files). The licence was confirmed in `github.com/google/fonts` (`METADATA.pb` and `OFL.txt` of each family). `ui/fonts.css` holds the `@font-face` rules; a build with `BASE_PATH=/garden/` gave `url(/garden/fonts/...)`. `docs/licenses.md` has a "Fonts" table with source, date, licence and SHA-256, and `tests/font-files.test.ts` checks it (row per file, real hash, OFL text per family, no font host in the stylesheet).
+- Tokens: `theme.ts` gains `boneMuted` (#B9B4C7) and `lanternEmber` (#C27A2C) from the steering lines. `theme.css` maps every `--marrow-*` value to the steering palette (bg and surface `night`, surface-2 `night2`, border `lanternWarm` at 35%, text `bone`, muted `boneMuted`, accent-text `night`, progress track `bone` at 25%, scrim `night` at 0.6) and puts the two families before their fallback stacks. `html` and `body` take `night`, so no screen shows the browser's white.
+- Tests changed in their expected values, not in what they check: `themeCss.test.ts` has the new token map, and the alpha properties are checked as their token at the steering's alpha; `theme.test.ts` lists the source lines of the two new tokens. The contrast pairs of `theme.contrast.test.ts` pass on the new values.
+- Seen in the browser: Home on `night`, the title in Cormorant Garamond and the text in Atkinson Hyperlegible, both loaded from the dev server.
+- Gates: typecheck and lint exit 0; `npm test` 203 files, 2268 tests passed; `npm run test:e2e -- --workers=1`: 31 passed (9.7 min).
