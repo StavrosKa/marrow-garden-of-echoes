@@ -2992,3 +2992,11 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - The write-up's test count (213 files, 2,322 tests) comes from the second run. The end-to-end count (33 tests in 10 files) comes from `npx playwright test --list`. The end-to-end suite was not run.
 - Art dates in the write-up: 2026-11-29 to 2026-12-02, from the `docs/licenses.md` rows (the foliage-1 row is dated 2026-12-02).
 - Estimated credits used: not measured in this session.
+
+## 2026-12-02 - Rewrite the README for the judges
+
+- Kiro feature used: none (documentation only), model Claude Haiku 5.5, Medium. The owner approved the text, and the edits in this commit, before the commit.
+- Changed: `README.md` and this entry. The README no longer says the app shows a title page only, that `npm run simulate` does nothing, or that Node 22.13 is enough; it now matches `package.json` (`^22.22.2`, `^24.15.0`, `>=26.0.0`) and `.nvmrc` (24).
+- The licence section now states the terms of the owner's art with the Higgsfield date (2026-12-01), and points to `docs/licenses.md`.
+- Gates before the commit: `npm run typecheck`, `npm run lint` and `npm test` were run with the same results as in the write-up entry above (213 files, 2322 tests, after the rerun).
+- Estimated credits used: not measured in this session.
