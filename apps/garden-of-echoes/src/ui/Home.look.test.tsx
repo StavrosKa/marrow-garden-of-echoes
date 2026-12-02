@@ -21,7 +21,7 @@ describe('the themed Home (art-and-theme Req 5.8)', () => {
     expect(HOME_BACKDROP).toEqual(['forest-sky', 'forest-hills', 'forest-fartrees-a']);
   });
 
-  it('has an empty particle canvas over the backdrop, hidden from assistive technology', () => {
+  it('has the particle canvas over the backdrop, hidden from assistive technology and with no content of its own', () => {
     const { container } = render(<Home onStart={noop} onTryWithout={noop} />);
     const canvas = container.querySelector('canvas[data-home-particles]');
     expect(canvas).not.toBeNull();
