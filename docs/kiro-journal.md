@@ -2974,3 +2974,12 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Seen in Playwright crops of the side bands: at first the leaves (4 to 6 px, grey3 to grey5) were too small and dark to read over the dark foliage; now larger and lighter, grey ovals fall on the left side, clear of the middle.
 - Tests: `particles.test.ts` (the cap of 8 and none while off; over 90 s every leaf stays in its side band and clear of every lantern, spirit and path slot at the largest hit radius; a frozen clock freezes a leaf and it turns gently; none in an active hit circle). `gameParticles.test.ts` (ovals only in the glades, one per leaf before the reveal and two after, none in Reduced).
 - Gates: typecheck and lint exit 0; `npm test` 213 files, 2322 tests passed. The e2e suite was not run for this commit, by the owner's decision.
+
+## 2026-12-02 - a new foliage-1, clear of the moon
+
+- Tool: Claude Code (Opus 5.5), with the Higgsfield MCP on the owner's account. The owner asked for a new `foliage-1` with transparency around the leaves, chose more futuristic leaves ("translucent, like glass"), one 1-credit image, and then a fade with ffmpeg for the inner edge (2026-12-02).
+- Cause of the edge (corrected from the sky-fix entry): the first `foliage-1` was transparent, but its dense canopy ran to the inner (right) edge of the image, opaque down to about a third of its height, so the image's edge cut the moon in a straight line.
+- Generated: Seedream 5.5, 3:2, 1k, background transparent, with the first foliage-1 (job aa139975) as reference: hanging branches with translucent glass leaves in green, cyan and violet (job 175dae4d). Its top band still reached the right edge (99% opaque there).
+- ffmpeg: the right 40% fades to transparent on a smoothstep ramp, then the image is cropped to its top 466 rows and scaled to 1200x448 (the old size). The right 3% is now 0.4% opaque; the left half of the top stays at 90%. `foliage-2` and `foliage-3` were made again from it with their recipes (mirror and hue +22; centre crop scaled to 1200x640, hue +35, saturation x0.95). All three converted with `scripts/art-to-webp.mjs`; the sizes are unchanged, so no test changed. `docs/licenses.md` rows updated to the new job.
+- Seen in a Playwright screenshot of the Lantern Glade at 1280 x 720: the leaves fade softly over the moon, no straight edge.
+- Gates: typecheck and lint exit 0; `npm test` 213 files, 2322 tests passed. The e2e suite was not run, as for the two commits before (only art files changed, no code).
