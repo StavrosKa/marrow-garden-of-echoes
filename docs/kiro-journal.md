@@ -2955,3 +2955,13 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Tool: Claude Code (Opus 5.5). No code changed.
 - The owner ran M1 to M7 on `npm run dev` at http://localhost:5173/garden/ (the Home particles and their rebuild on resize; the sway of the foliage and grass and the fog drift in the Lantern Glade; fireflies around lit lanterns only and never over the chosen one; the hall drapes and the candle motes; Pause and the tracking hold freezing everything; Gentle; Reduced and the system reduced-motion preference on Home) and reported: "all good" (2026-12-02). No step failed and no change was asked for.
 - Open: 3.5 (falling leaves, optional) is not done; the night2 fill of the forest's layer-1 that hides the sky (see the 3.2 entry) is waiting for the owner's decision.
+
+## 2026-12-02 - the forest sky shows again
+
+- Tool: Claude Code (Opus 5.5). The owner asked for the fix (2026-12-02).
+- Cause: since bloom-garden 5 (`179f0fa`) `night2` is a token of `ui/theme.ts`, so the `fill: 'night2'` of layer-1 in `FOREST_LAYERS` and `WHISPER_LAYERS` was painted, and a backdrop fill covers the whole frame: the owner's sky in layer-0 was hidden behind flat night2. Before that commit the name was not a token and painted nothing.
+- `scene/forestLayers.ts`: layer-1 of both forest tables has `fill: NO_FILL` (`'none'`, not a token). world-view still sees a fill on every backdrop layer (validateLayerTable), the scene paints none, and only the hills show over the sky, as before bloom-garden 5. The hall and Bloom tables are unchanged: their layer-1 images cover the frame.
+- Seen in a Playwright screenshot of the Lantern Glade: the moon, the stars and the night sky over the hills.
+- Found, not changed: the owner's `foliage-1` (and `foliage-2`, its mirror) has a painted dark sky around the leaves, not transparency: its top corners are opaque and about 64% of its pixels are nearly opaque. The flat night2 had the same colour and hid it; over the real sky its rectangle now cuts the moon with a straight edge. The owner will deliver a new `foliage-1` with transparency around the leaves (art files are the owner's; nothing in code changes them).
+- Tests: `sceneBands.test.ts` adds that the hills layer of both glades has no fill, that `NO_FILL` is not a theme token, and that the sky is the farthest layer with the night fill.
+- Gates: typecheck and lint exit 0; `npm test` 213 files, 2317 tests passed. The e2e suite was not run for this commit, by the owner's decision (it takes about 12 minutes and the computer was overheating); the change touches no interaction.

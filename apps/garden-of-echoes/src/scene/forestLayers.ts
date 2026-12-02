@@ -5,6 +5,14 @@
 // and a layer nearer than that would be out of view there.
 import type { LayerTableEntry } from 'world-view';
 
+/**
+ * The fill of the forest's hills layer. world-view needs a fill on every backdrop layer, but a painted one would cover the
+ * owner's sky in layer-0 (a backdrop fill covers the whole frame). It is not a theme token, so the scene paints nothing and
+ * only the hills show over the sky. Before bloom-garden 5 the fill was `night2`, which was not a token then and so painted
+ * nothing too; once `night2` became one, it hid the sky (fixed 2026-12-02, owner's request).
+ */
+export const NO_FILL = 'none';
+
 /** The interaction layer: the lanterns and the other targets sit on it. Its depth is the depth of the content slots. */
 export const INTERACTION_LAYER: LayerTableEntry = Object.freeze({
   id: 'layer-3',
@@ -20,7 +28,7 @@ export const INTERACTION_LAYER: LayerTableEntry = Object.freeze({
  */
 export const WHISPER_LAYERS: readonly LayerTableEntry[] = Object.freeze([
   { id: 'layer-0', depth: 4000, anchor: 0, backdrop: true, factor: 0, fill: 'night' },
-  { id: 'layer-1', depth: 600, anchor: 0, backdrop: true, factor: 0.03, fill: 'night2' },
+  { id: 'layer-1', depth: 600, anchor: 0, backdrop: true, factor: 0.03, fill: NO_FILL },
   { id: 'layer-2', depth: 120, anchor: 0, backdrop: false, factor: 0.1 },
   INTERACTION_LAYER,
   { id: 'layer-4', depth: 18, anchor: 0, backdrop: false, factor: 0.6 },
@@ -28,7 +36,7 @@ export const WHISPER_LAYERS: readonly LayerTableEntry[] = Object.freeze([
 
 export const FOREST_LAYERS: readonly LayerTableEntry[] = Object.freeze([
   { id: 'layer-0', depth: 4000, anchor: 0, backdrop: true, factor: 0, fill: 'night' },
-  { id: 'layer-1', depth: 600, anchor: 0, backdrop: true, factor: 0.03, fill: 'night2' },
+  { id: 'layer-1', depth: 600, anchor: 0, backdrop: true, factor: 0.03, fill: NO_FILL },
   { id: 'layer-2', depth: 120, anchor: 0, backdrop: false, factor: 0.1 },
   INTERACTION_LAYER,
   { id: 'layer-4', depth: 18, anchor: 0, backdrop: false, factor: 0.6 },

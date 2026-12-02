@@ -5,7 +5,9 @@ import { imageRect } from 'world-view/pixi';
 import lanternContent from '../stages/lantern-glade/content.json';
 import whisperContent from '../stages/whisper-glade/content.json';
 import { artEntry, type ArtName } from './artRegistry';
-import { bandsOf, type Backdrop } from './sceneSetup';
+import { NO_FILL } from './forestLayers';
+import { bandsOf, sceneLayersOf, type Backdrop } from './sceneSetup';
+import { colourNumber, theme as themeTokens } from '../ui/theme';
 
 /** The play area is 16:9 (GardenStage ASPECT). */
 const ASPECT = 16 / 9;
@@ -86,4 +88,18 @@ describe('foreground bands (art-and-theme 4.2)', () => {
       expect([...names('layer-3'), ...names('layer-4')]).not.toContain('fog-1');
     }
   });
+});
+
+describe('the forest sky (fixed 2026-12-02)', () => {
+  for (const backdrop of ['lantern', 'whisper'] as const satisfies readonly Backdrop[]) {
+    it(`the hills layer of the ${backdrop} glade paints no fill over the sky, and the sky is the farthest layer`, () => {
+      const [far, hills] = sceneLayersOf(backdrop);
+      expect(far?.id).toBe('layer-0');
+      expect(far?.fill).toBe(colourNumber('night'));
+      expect(hills?.id).toBe('layer-1');
+      expect(hills?.fill).toBeUndefined();
+      expect(Object.hasOwn(themeTokens, NO_FILL)).toBe(false);
+      expect((bandsOf(backdrop)['layer-0'] ?? []).map((band) => band.name)).toEqual(['forest-sky']);
+    });
+  }
 });
