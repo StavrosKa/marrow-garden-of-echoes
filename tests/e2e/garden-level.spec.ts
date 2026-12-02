@@ -20,10 +20,13 @@ const AIM_INTERVAL_MS = 50;
 const SHORT_TIMEOUT_MS = 60_000;
 /** The stage id a session passes through, in order. */
 const ROUTE = ['lantern-glade', 'whisper-glade', 'whisper-hall', 'bloom'] as const;
-/** The corners of the play area, as fractions of its box, where the pointer rests when no target is to be selected. */
+/**
+ * The corners of the play area, as fractions of its box, where the pointer rests when no target is to be selected. The
+ * bottom-right one stops short of the corner, where the full-screen icon sits: a pointer over it leaves the play area.
+ */
 const PARK_CORNERS = [
   { x: 0.02, y: 0.98 },
-  { x: 0.98, y: 0.98 },
+  { x: 0.9, y: 0.98 },
   { x: 0.02, y: 0.02 },
   { x: 0.98, y: 0.02 },
 ] as const;

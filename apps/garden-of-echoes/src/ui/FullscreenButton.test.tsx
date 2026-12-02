@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-// The full-screen button: it asks the browser for full screen, reads "Exit full screen" while the page is full screen and
-// leaves it from there, and is absent on a browser without the Fullscreen API. jsdom has no such API, so each test puts a
+// The full-screen buttons, text and corner icon: each asks the browser for full screen, reads "Exit full screen" while the
+// page is full screen and leaves it from there, and is absent on a browser without the Fullscreen API. jsdom has no such API, so each test puts a
 // stand-in on the document.
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCREEN_COPY } from '../copy/garden';
-import { FullscreenButton } from './FullscreenButton';
+import { FullscreenButton, FullscreenCorner } from './FullscreenButton';
 
 /** Puts a working Fullscreen API on the document, and returns its two calls. */
 function stubFullscreen(): { request: ReturnType<typeof vi.fn>; exit: ReturnType<typeof vi.fn> } {
@@ -61,5 +61,21 @@ describe('FullscreenButton', () => {
       void document.exitFullscreen();
     });
     expect(screen.getByRole('button', { name: SCREEN_COPY.full })).toBeTruthy();
+  });
+
+  it('the corner icon is absent without the API, and with it toggles full screen under the same names', async () => {
+    const absent = render(<FullscreenCorner />);
+    expect(screen.queryByRole('button')).toBeNull();
+    absent.unmount();
+    const { request, exit } = stubFullscreen();
+    const user = userEvent.setup();
+    render(<FullscreenCorner />);
+    const enter = screen.getByRole('button', { name: SCREEN_COPY.full });
+    expect(enter.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    await user.click(enter);
+    expect(request).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole('button', { name: SCREEN_COPY.exitFull }));
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('button', { name: SCREEN_COPY.full })).toBeTruthy();
   });
 });

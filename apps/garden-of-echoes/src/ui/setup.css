@@ -386,3 +386,34 @@
 .garden-keys .garden-button[aria-disabled='true'] {
   opacity: 0.55;
 }
+/* The full-screen icon button in the bottom-right corner of every screen (FullscreenButton.tsx). Its theme root is taken out
+   of the page flow, so it adds no height and no background. The button is 44 px, the minimum hit size, and sits above the
+   stage and its Pause screen. */
+.garden-theme.garden-corner-root {
+  position: fixed;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 20;
+  min-height: 0;
+  background: none;
+}
+.garden-corner {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--marrow-color-text);
+  background: var(--marrow-color-scrim);
+  border: 1px solid var(--marrow-color-border);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.garden-corner:hover {
+  border-color: var(--marrow-color-accent);
+}
+.garden-corner:focus-visible {
+  outline: 3px solid var(--marrow-color-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--marrow-color-bg);
+}
