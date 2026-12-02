@@ -1,12 +1,13 @@
 // The Pause screen (garden-level requirements 17.5, 18.6, 24.1, 24.4, 24.5). It offers resume, recalibrate, the motion
-// setting, the sound setting, "Continue with help", restart and exit. Every control is a real DOM element with a focus
-// ring and an accessible name. The motion and sound controls are marrow/react's, and they write the app's settings store.
+// setting, the sound setting, "Continue with help", restart and exit, and the full-screen button, which reads "Exit full
+// screen" while the page is full screen. Every control is a real DOM element with a focus ring and an accessible name. The motion and sound controls are marrow/react's, and they write the app's settings store.
 // Restart needs no confirmation, because no progress is saved in this spec (Req 24.5). Focus moves to Resume when the
 // screen opens. The screen holds no game state: its callbacks are the stage's.
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react';
 import { AudioSettings, MarrowCopyProvider, MotionSetting, SettingsProvider, useMarrowCopy, type SettingsStore } from 'marrow/react';
 import { GARDEN_COPY } from '../copy/garden';
 import { gardenMarrowCopy } from '../copy/gardenMarrowCopy';
+import { FullscreenButton } from './FullscreenButton';
 import { ThemeProvider } from './themeProvider';
 
 export interface PauseScreenProps {
@@ -70,6 +71,7 @@ function PauseMenu({ onResume, onContinueHelp, onRecalibrate, onRestart, onExit 
         <button type="button" className="garden-button" onClick={onRecalibrate}>
           {GARDEN_COPY.pause.recalibrate}
         </button>
+        <FullscreenButton />
         <MotionSetting />
         <AudioSettings />
         <button type="button" className="garden-button" onClick={onContinueHelp}>

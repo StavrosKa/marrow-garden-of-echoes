@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { copy } from './index';
-import { GARDEN_COPY, hasCopyKey, type GardenCopyKey } from './garden';
+import { GARDEN_COPY, SCREEN_COPY, hasCopyKey, type GardenCopyKey } from './garden';
 import { gardenMarrowCopy } from './gardenMarrowCopy';
 import { TITLE_OF } from '../session/stageOrder';
 
@@ -170,7 +170,7 @@ describe('garden copy (garden-level 4.3)', () => {
 
   it('the banned words are absent from every string of GARDEN_COPY and gardenMarrowCopy', () => {
     const banned = bannedWords(readFileSync(STEERING, 'utf8'));
-    const texts = [...strings(GARDEN_COPY), ...strings(gardenMarrowCopy)];
+    const texts = [...strings(GARDEN_COPY), ...strings(SCREEN_COPY), ...strings(gardenMarrowCopy)];
     const found = texts.flatMap((text) =>
       banned
         .filter((word) => new RegExp(`\\b${escapeRegExp(word)}\\b`, 'i').test(text))
@@ -180,7 +180,7 @@ describe('garden copy (garden-level 4.3)', () => {
   });
 
   it('every line of GARDEN_COPY and gardenMarrowCopy is at most COPY_MAX_WORDS words, except camera.why', () => {
-    const tooLong = [...leaves(GARDEN_COPY), ...leaves(gardenMarrowCopy)]
+    const tooLong = [...leaves(GARDEN_COPY), ...leaves(SCREEN_COPY), ...leaves(gardenMarrowCopy)]
       .filter(([field]) => !LONG_OK.includes(field))
       .filter(([, text]) => wordCount(text) > COPY_MAX_WORDS)
       .map(([field, text]) => `${field}: "${text}" has ${wordCount(text)} words`);
@@ -188,7 +188,7 @@ describe('garden copy (garden-level 4.3)', () => {
   });
 
   it('the copy claims no therapy, rehabilitation, diagnosis or clinical benefit', () => {
-    const claims = [...strings(GARDEN_COPY), ...strings(gardenMarrowCopy)].filter((text) => CLAIM_WORDS.test(text));
+    const claims = [...strings(GARDEN_COPY), ...strings(SCREEN_COPY), ...strings(gardenMarrowCopy)].filter((text) => CLAIM_WORDS.test(text));
     expect(claims).toEqual([]);
   });
 

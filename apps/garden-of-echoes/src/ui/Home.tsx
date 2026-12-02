@@ -16,6 +16,7 @@ import { GARDEN_COPY } from '../copy/garden';
 import { artCssOf, artReady } from '../scene/artStore';
 import type { ArtName } from '../scene/artRegistry';
 import type { Garden } from '../stages/bloom/garden';
+import { FullscreenButton } from './FullscreenButton';
 import { GardenPreview } from './GardenPreview';
 import { useHomeParticles } from './homeParticles';
 import './setup.css';
@@ -85,6 +86,7 @@ export function Home({ onStart, onTryWithout, garden = null, onVisit }: HomeProp
             <button type="button" className="garden-button" onClick={onTryWithout}>
               {GARDEN_COPY.home.noCamera}
             </button>
+            <FullscreenButton />
           </div>
           <p className="garden-how">{GARDEN_COPY.home.how}</p>
         </section>

@@ -73,6 +73,15 @@ export const GARDEN_COPY = {
   },
 } as const;
 
+/**
+ * The full-screen button of Home and Pause. It is not a row of the Requirement 14 table, so it lives outside GARDEN_COPY;
+ * copy.test.ts holds it to the same banned-word and length rules.
+ */
+export const SCREEN_COPY = {
+  full: 'Full screen',
+  exitFull: 'Exit full screen',
+} as const;
+
 /** A dotted path to a string of GARDEN_COPY, such as "whisper.select.blueDrop". */
 export type GardenCopyKey = Paths<typeof GARDEN_COPY>;
 
