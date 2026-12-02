@@ -20,7 +20,7 @@ Lantern Glade is the first stage. The player calibrates reach, then holds a hand
 
 Whisper Hall is the second level. The hall plays a short sequence of echo notes and lights, and the player repeats it. There are two rounds, of two and three echoes. Then a back door opens onto Bloom, the last stage. In Bloom the player draws plants in the air, and the garden is saved in the browser. The saved garden appears on the home page on the next visit.
 
-The player can use a webcam for hands and head, or a mouse or touch pointer, which the game labels "Simulated input". Whisper Hall also has a keyboard route: Enter or Space holds the pointer on the focused target. Video is processed on the device and is never stored or sent.
+The player can use a webcam for hands and head, or a mouse or touch pointer, which the game labels "Simulated input". Whisper Hall also has a keyboard route: Enter or Space holds the pointer on the focused target. Video is processed on the device and is never stored or sent. The game is made for a laptop or desktop with a webcam. On a phone the page opens, but the layout is not adapted and it has not been tested on a real device.
 
 ## How we built it
 
@@ -40,7 +40,7 @@ Property-based tests use fast-check. Each invariant in `interaction-invariants.m
 
 The steering says to stop and ask when a requirement conflicts with the steering or is ambiguous. The journal records these stops, and it records the plans that the owner approved before any code was written.
 
-Models and credits. Opus 5.5 wrote the requirements, design and tasks for marrow-input, and the first placement tasks, from 2026-11-15 to 2026-11-17. Sonnet 5.5 took the next tasks and the world-view spec, from 2026-11-17 to 2026-11-19. Claude Haiku 5.5 (Medium) did the rest of the Kiro work, from 2026-11-19 to garden-level task 13. The Kiroween allowance was 4,000 credits. [TODO: credits used per task and per model. The journal entries say "not measured", so these figures must come from the Kiro usage page.]
+Models and credits. Opus 5.5 wrote the requirements, design and tasks for marrow-input, and the first placement tasks, from 2026-11-15 to 2026-11-17. Sonnet 5.5 took the next tasks and the world-view spec, from 2026-11-17 to 2026-11-19. Claude Haiku 5.5 (Medium) did the rest of the Kiro work, from 2026-11-19 to garden-level task 13. The Kiroween allowance was 4,000 credits, and the Kiro account page showed 3,965.65 used on 2026-12-02. The journal does not record credits per task.
 
 What worked. The property tests found boundary bugs that example tests had missed, and each one got a named regression test. Each sub-task went in as one commit, after typecheck, lint and tests passed. Haiku kept the same gates through garden-level task 13.
 

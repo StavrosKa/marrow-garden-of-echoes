@@ -5,7 +5,7 @@ fileMatchPattern: ["apps/**/scene/**", "apps/**/stages/**", "apps/**/journeys/**
 
 # Performance budget
 
-Targets on the reference computer (the camera probe of 2026-11-18 in the journal, `docs/kiro-journal.md`, is the only measurement so far). These are goals to measure, not facts, until that file says otherwise.
+Targets on the reference computer (the camera probe of 2026-11-18 in the journal, `docs/kiro-journal.md`, is the only measurement so far). The other numbers below are goals to measure, not facts.
 
 | Metric | Target |
 |---|---|

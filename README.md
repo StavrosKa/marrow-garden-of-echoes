@@ -1,5 +1,7 @@
 # Garden of Echoes
 
+![The Garden of Echoes home screen: a moonlit forest, the title, and the Start and Try without camera buttons](docs/home.png)
+
 Garden of Echoes is a calm, haunting browser game that you play with your hands and head in front of a webcam, or with a mouse. It first measures how far you can reach comfortably, and it places every lantern, spirit and echo inside that range. The garden starts dead and grey, and colour returns as you play. Play it at https://stavroska.github.io/marrow-garden-of-echoes/.
 
 It is an entry for Kiroween 2026, Costume Contest category. The write-up is in [docs/writeup.md](docs/writeup.md).
@@ -35,7 +37,7 @@ npm run simulate                  # the headless session simulator
 npm run build                     # builds the app into apps/garden-of-echoes/dist
 ```
 
-The target browsers are desktop Chrome and Edge on Windows.
+The target browsers are desktop Chrome and Edge on Windows, with a webcam. On a phone the page opens and the mode without a camera starts, but the layout is not adapted and it has not been tested on a real device.
 
 ## Project layout
 

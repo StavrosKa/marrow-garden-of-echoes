@@ -3008,3 +3008,9 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Known leftover: `performance-budget.md` still says the targets are goals "until that file says otherwise", which refers to the missing measured-results file. Not changed, as the owner asked for the reference change only.
 - Gates: the steering is not read by the tests, except `art-files.test.ts` (the 41 count is not checked against the steering total; the test reads the names). That test passed when run alone. The full `npm test` run after these edits passed (213 files, 2322 tests, the second run). The first full run in this session failed 2 tests, and the second passed.
 - Estimated credits used: not measured in this session.
+
+## 2026-12-02 - Small documentation fixes after the Kiro review
+
+- Tool: Claude Code (Sonnet 5.5), not Kiro. The owner asked for each change. These are Claude's edits to files that Kiro wrote, and they are listed here so the write-up stays honest.
+- Changed: `docs/writeup.md` (the credits sentence now gives the Kiro account page figure, 3,965.65 of 4,000 used on 2026-12-02, and says the journal has no per-task credits; one sentence that the game is made for a laptop or desktop with a webcam and is not adapted for phones, which a check at 375 by 812 and 812 by 375 showed opens and starts the mouse mode); `README.md` (the same phone sentence, and the home screen picture `docs/home.png`, a 1280 by 720 capture of the public URL taken with `npx playwright screenshot`); `.kiro/steering/performance-budget.md` (the dangling "until that file says otherwise").
+- Gates: documentation, steering text and one PNG only; no code changed, so the checks were not re-run.
