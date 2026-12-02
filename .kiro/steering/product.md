@@ -67,7 +67,7 @@ Build order:
 2. Core items marked *(after gate)*.
 3. **Stretch** items, only when the user names one. If the user names one out of the listed order, point out the order once, then do what the user decides.
 
-**Feature freeze: 2026-12-01, end of day, Athens time.** After it, only bug fixes, tuning values, copy, docs and the demo.
+**Feature freeze: 2026-12-03, 12:00 Athens time.** After it, only bug fixes, tuning values, copy, docs and the demo.
 
 **Core**
 - Marrow: pose input, pointer simulation, filtering, comfort map, placement inside comfort region, dwell with ownership, tracking lifecycle, head-view signal, presence and session clocks, help policy, simulation, and a neutral playground screen for testing input.

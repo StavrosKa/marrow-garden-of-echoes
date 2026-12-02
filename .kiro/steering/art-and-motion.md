@@ -5,7 +5,7 @@ fileMatchPattern: ["apps/**/scene/**", "apps/**/stages/**", "apps/**/journeys/**
 
 # Art direction, interface theme and ambient motion
 
-> The palette and type below are final as tokens. The themed interface pass and the final art are scheduled after the end-to-end gate (`product.md`). Before that pass, build every scene and screen from flat placeholder shapes using only the grey ramp and `lanternWarm` as the single accent. Take every colour and font from the theme module from the first scene on, so the later pass changes values, not call sites.
+> The palette and type below are final as tokens. The final art is now in place (41 files in `apps/garden-of-echoes/public/art`). A flat placeholder shape is used only for a file that is missing. Take every colour and font from the theme module, so a change of value never needs a change of call site.
 
 ## Look
 
@@ -90,7 +90,7 @@ The user delivers these as PNG with transparency (sRGB) in `art/incoming/` at th
 - Whisper Hall: `hall-wall` (3840x1440, opaque), `hall-columns` (600x1800), `hall-furniture` (1200x900), `hall-arch` (3840x1440, open centre), `hall-drape-left`, `hall-drape-right` (900x2160), `hall-backdoor-frame`, `hall-backdoor-leaf` (1000x1400), `candle-unlit`, `candle-lit` (256x512).
 - Bloom: `bloom-backdrop` (3840x1440, opaque), `bloom-ground` (3840x900, no plants).
 
-**Uncoloured versions (changed 2026-11-23).** The user delivers only the coloured file of every forest, journey and hall piece above. The code derives the uncoloured version once, when the file is loaded: it takes the luminance of each pixel and maps it onto the grey ramp (plus a faint `night2` wash), keeping the alpha channel unchanged. The two versions therefore always match pixel for pixel. The colour reveal blends between them. This is the one exception to "Kiro never derives art": it is a transform of the user's own file, run in code, never saved as a file, and never applied to anything the user did not deliver. Targets, candles (they already have unlit and lit files) and the Bloom files have no grey version. If the coloured file is missing, the placeholder is used and no grey is derived. The mapping must keep the shapes readable; the user checks the first derived pair by eye before the rest of the art is made. Total: 42 files, no `-grey` files.
+**Uncoloured versions (changed 2026-11-23).** The user delivers only the coloured file of every forest, journey and hall piece above. The code derives the uncoloured version once, when the file is loaded: it takes the luminance of each pixel and maps it onto the grey ramp (plus a faint `night2` wash), keeping the alpha channel unchanged. The two versions therefore always match pixel for pixel. The colour reveal blends between them. This is the one exception to "Kiro never derives art": it is a transform of the user's own file, run in code, never saved as a file, and never applied to anything the user did not deliver. Targets, candles (they already have unlit and lit files) and the Bloom files have no grey version. If the coloured file is missing, the placeholder is used and no grey is derived. The mapping must keep the shapes readable; the user checks the first derived pair by eye before the rest of the art is made. Total: 41 files, no `-grey` files.
 
 Anything that moves (foliage, grass, fog, drapes, door leaves) is its own file. The middle band where slots sit stays clear of foreground pieces. Pieces that touch a screen edge extend past it. Sizes may be rescaled in the app; they are not redrawn.
 

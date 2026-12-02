@@ -3000,3 +3000,11 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - The licence section now states the terms of the owner's art with the Higgsfield date (2026-12-01), and points to `docs/licenses.md`.
 - Gates before the commit: `npm run typecheck`, `npm run lint` and `npm test` were run with the same results as in the write-up entry above (213 files, 2322 tests, after the rerun).
 - Estimated credits used: not measured in this session.
+
+## 2026-12-02 - Fix stale dates, counts and paths in the steering
+
+- Kiro feature used: none (steering text only), model Claude Haiku 5.5, Medium. The owner listed each change before the commit.
+- Changed: `product.md` (feature freeze now 2026-12-03, 12:00 Athens time, the code freeze in the brief); `performance-budget.md` (the reference to the missing `docs/measured-results.md` now points to the camera probe entry of 2026-11-18); `structure.md` (the save folder is `stages/bloom/`, with `gardenStore.ts` and `saveFormat.ts`); `art-and-motion.md` (the art total is 41 files, and the note at the top says the final art is in place and a placeholder is used only for a missing file). Nothing else in the steering changed.
+- Known leftover: `performance-budget.md` still says the targets are goals "until that file says otherwise", which refers to the missing measured-results file. Not changed, as the owner asked for the reference change only.
+- Gates: the steering is not read by the tests, except `art-files.test.ts` (the 41 count is not checked against the steering total; the test reads the names). That test passed when run alone. The full `npm test` run after these edits passed (213 files, 2322 tests, the second run). The first full run in this session failed 2 tests, and the second passed.
+- Estimated credits used: not measured in this session.

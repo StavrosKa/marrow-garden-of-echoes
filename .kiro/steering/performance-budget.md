@@ -5,7 +5,7 @@ fileMatchPattern: ["apps/**/scene/**", "apps/**/stages/**", "apps/**/journeys/**
 
 # Performance budget
 
-Targets on the reference computer (recorded in `docs/measured-results.md` with its CPU, GPU, browser and camera). These are goals to measure, not facts, until that file says otherwise.
+Targets on the reference computer (the camera probe of 2026-11-18 in the journal, `docs/kiro-journal.md`, is the only measurement so far). These are goals to measure, not facts, until that file says otherwise.
 
 | Metric | Target |
 |---|---|

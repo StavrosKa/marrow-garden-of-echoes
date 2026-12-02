@@ -60,7 +60,7 @@ apps/garden-of-echoes/src/
   audio/       Web Audio synth
   ui/          React screens and overlays, theme tokens
   copy/        all player-facing text in one place, including the MarrowCopy object
-  save/        versioned localStorage for the garden
+  stages/bloom/ versioned localStorage for the garden (gardenStore.ts, saveFormat.ts)
   dev/         the input playground screen (reachable only with ?playground=1)
 ```
 
