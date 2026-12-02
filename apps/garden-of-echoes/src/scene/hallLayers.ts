@@ -63,11 +63,14 @@ export const HALL_BANDS: Readonly<Record<string, readonly LayerBand[]>> = Object
       name: 'hall-drape-left',
       placeholder: { slot: 'hall-drape-left', bounds: { x0: 0, y0: 0, x1: 0.06, y1: 1 } },
       art: { bounds: { x0: -0.1, y0: -0.03, x1: 0.2, y1: 1.03 }, fit: 'height', anchor: { x: 0, y: 0.5 } },
+      // The drapes sway very slowly about their top (art-and-theme Req 6.2).
+      motion: { group: 'hall-drape-left', pivot: { x: 0.5, y: 0 } },
     },
     {
       name: 'hall-drape-right',
       placeholder: { slot: 'hall-drape-right', bounds: { x0: 0.94, y0: 0, x1: 1, y1: 1 } },
       art: { bounds: { x0: 0.8, y0: -0.03, x1: 1.1, y1: 1.03 }, fit: 'height', anchor: { x: 1, y: 0.5 } },
+      motion: { group: 'hall-drape-right', pivot: { x: 0.5, y: 0 } },
     },
   ],
 });

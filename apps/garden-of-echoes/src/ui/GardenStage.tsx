@@ -30,6 +30,7 @@ import { TUNING as WORLD_TUNING } from 'world-view';
 import type { SceneManager } from 'world-view/pixi';
 import { artReady } from '../scene/artStore';
 import { stepReveal } from '../scene/reveal';
+import { createAmbient, stepAmbient } from '../scene/ambient';
 import { createGardenAudio, type GardenAudio } from '../audio/gardenAudio';
 import { createTonePlayer } from '../audio/tonePlayer';
 import { loadSegments } from '../journeys/journeys';
@@ -401,6 +402,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     lightingRef.current = createLighting(env.content.hall.candles.slots.length);
     // The colour reveal of this play (art-and-theme Req 4.4). It only grows, and Whisper Glade keeps it.
     let reveal = 0;
+    // The ambient motion of this play (art-and-theme Req 6.1, 6.2, 6.4): one clock on the session delta, read by the scene.
+    const ambient = createAmbient();
     let wispTrails: WispTrails = NO_TRAILS;
     // The head view of the simulated pointer (marrow's head view, Req 6.7). It is reset with each play.
     let headState = createHeadView();
@@ -546,6 +549,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       }
       // The lit lanterns flicker on the session clock, so Pause freezes the flicker with the session (Req 17.2, 17.3).
       sessionClockRef.current += clocks.sessionDt;
+      // The sway and the fog drift run on the same session delta, so Pause, a hidden tab and the hold freeze them (Req 6.4, 6.5).
+      stepAmbient(ambient, clocks.sessionDt, frameInput.motion);
       // The doors, the candles, the warmth and the marks of the echo objects, in the DOM, in both modes (hall-level design 2.9).
       const decor = decorRef.current;
       if (decor !== null) {
@@ -613,7 +618,9 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           targetVisualRatio: TARGET_VISUAL_RATIO,
           getFrame: () => {
             const state = gameRef.current;
-            if (state === null) return frameDataOf({ session: idleSession, active: [], shown: [], head: REST_HEAD, decorativeHead: REST_HEAD, reveal });
+            if (state === null) {
+              return frameDataOf({ session: idleSession, active: [], shown: [], head: REST_HEAD, decorativeHead: REST_HEAD, reveal, imageMotion: ambient.groups });
+            }
             const targets = frameTargets(state);
             return frameDataOf({
               session: state.session,
@@ -623,6 +630,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
               head: state.view.interaction,
               decorativeHead: state.view.live,
               reveal,
+              imageMotion: ambient.groups,
             });
           },
         });

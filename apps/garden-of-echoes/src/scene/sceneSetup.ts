@@ -6,7 +6,7 @@ import type { MotionLevel, Vec2 } from 'marrow/core';
 import { travelDistanceOf, type SessionState } from '../session/machine';
 import { ROUTE } from '../session/stageOrder';
 import { resolveLayerTable, TUNING as WORLD_TUNING, type LayerTableEntry, type Rect, type View } from 'world-view';
-import type { FrameData, ImageSpec, SceneLayerSpec, SceneTarget, ShapeSpec } from 'world-view/pixi';
+import type { FrameData, ImageMotion, ImageMotionSpec, ImageSpec, SceneLayerSpec, SceneTarget, ShapeSpec } from 'world-view/pixi';
 import { BLOOM_ROLES, type GardenState } from '../session/stageDriver';
 import { REPLAY_TARGET_ID } from '../stages/whisper-hall/rules';
 import { lanternSceneKey, lanternSceneTargets } from '../stages/lantern-glade/scene';
@@ -140,6 +140,8 @@ export interface LayerBand {
   readonly name: ArtName;
   readonly placeholder?: { readonly slot: SpriteName; readonly bounds: Rect };
   readonly art: ArtPlacement;
+  /** The ambient group the file moves with and the point it turns about (art-and-theme Req 6.1, 6.2; scene/ambient.ts). */
+  readonly motion?: ImageMotionSpec;
 }
 
 const BOTTOM = { x: 0.5, y: 1 } as const;
@@ -175,15 +177,16 @@ const HILLS_BAND: LayerBand = {
 };
 /** Fog sits behind the interaction layer, at the foot of the far trees (art-and-theme Req 4.2). */
 const FOG_BANDS: readonly LayerBand[] = [
-  { name: 'fog-1', art: widthAt(-0.1, 0.55, 0.86) },
-  { name: 'fog-2', art: widthAt(0.45, 1.1, 0.86) },
+  { name: 'fog-1', art: widthAt(-0.1, 0.55, 0.86), motion: { group: 'fog-1', pivot: { x: 0.5, y: 0.5 } } },
+  { name: 'fog-2', art: widthAt(0.45, 1.1, 0.86), motion: { group: 'fog-2', pivot: { x: 0.5, y: 0.5 } } },
 ];
 /** Foliage hangs in the top corners and grass sits in the bottom corners, outside the middle band (Req 4.2). */
+/** Foliage turns about its top corner at the screen edge, and grass about the middle of its foot (art-and-theme Req 6.1). */
 const CORNER_BANDS: readonly LayerBand[] = [
-  { name: 'foliage-1', art: widthFrom(-0.1, 0.3, -0.02) },
-  { name: 'foliage-2', art: widthFrom(0.7, 1.1, -0.02) },
-  { name: 'grass-1', art: widthAt(-0.05, 0.3, 1.02) },
-  { name: 'grass-2', art: widthAt(0.7, 1.05, 1.02) },
+  { name: 'foliage-1', art: widthFrom(-0.1, 0.3, -0.02), motion: { group: 'foliage-1', pivot: { x: 0, y: 0 } } },
+  { name: 'foliage-2', art: widthFrom(0.7, 1.1, -0.02), motion: { group: 'foliage-2', pivot: { x: 1, y: 0 } } },
+  { name: 'grass-1', art: widthAt(-0.05, 0.3, 1.02), motion: { group: 'grass-1', pivot: { x: 0.5, y: 1 } } },
+  { name: 'grass-2', art: widthAt(0.7, 1.05, 1.02), motion: { group: 'grass-2', pivot: { x: 0.5, y: 1 } } },
 ];
 
 /**
@@ -276,7 +279,7 @@ function imagesOf(layerId: string, bands: Readonly<Record<string, readonly Layer
   return (bands[layerId] ?? []).flatMap((band): ImageSpec[] => {
     const art = artOf(band.name);
     if (art === undefined) return [];
-    const base = { width: art.width, height: art.height, flipX: art.flipX, ...band.art };
+    const base = { width: art.width, height: art.height, flipX: art.flipX, ...band.art, ...(band.motion === undefined ? {} : { motion: band.motion }) };
     if (art.grey === undefined) return [{ ...base, source: art.colour }];
     return [
       { ...base, source: art.grey },
@@ -324,6 +327,8 @@ export interface FrameInput {
   readonly decorativeHead: Vec2;
   /** The colour reveal, 0 to 1 (art-and-theme Req 4.4): the alpha of the coloured images. Default 0. */
   readonly reveal?: number;
+  /** The ambient motion of each group in this frame (art-and-theme Req 6.1, 6.2). Without it every image is at rest. */
+  readonly imageMotion?: Readonly<Record<string, ImageMotion>>;
 }
 
 /** The frame data of the Scene Manager: the view of the travel, the head offsets and the targets' states. */
@@ -340,5 +345,6 @@ export function frameDataOf(input: FrameInput): FrameData {
     travelling: input.session.phase === 'TRAVELLING',
     active: new Set(input.active),
     shown: new Set(input.shown),
+    ...(input.imageMotion === undefined ? {} : { imageMotion: input.imageMotion }),
   };
 }
