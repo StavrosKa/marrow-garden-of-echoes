@@ -2983,3 +2983,12 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - ffmpeg: the right 40% fades to transparent on a smoothstep ramp, then the image is cropped to its top 466 rows and scaled to 1200x448 (the old size). The right 3% is now 0.4% opaque; the left half of the top stays at 90%. `foliage-2` and `foliage-3` were made again from it with their recipes (mirror and hue +22; centre crop scaled to 1200x640, hue +35, saturation x0.95). All three converted with `scripts/art-to-webp.mjs`; the sizes are unchanged, so no test changed. `docs/licenses.md` rows updated to the new job.
 - Seen in a Playwright screenshot of the Lantern Glade at 1280 x 720: the leaves fade softly over the moon, no straight edge.
 - Gates: typecheck and lint exit 0; `npm test` 213 files, 2322 tests passed. The e2e suite was not run, as for the two commits before (only art files changed, no code).
+
+## 2026-12-02 - Add the Devpost write-up
+
+- Kiro feature used: none (documentation only), model Claude Haiku 5.5, Medium. The owner approved the text, and the edits in this commit, before the commit.
+- Changed: `docs/writeup.md` (new) and this entry. No code, steering or spec file changed.
+- Gates before the commit: `npm run typecheck` and `npm run lint` exit 0. The first `npm test` run failed 2 of 2322 tests in 2 of 213 files; the second run passed all 213 files and 2322 tests. The failing tests were not identified, and the first run is not explained, so it is noted here rather than removed.
+- The write-up's test count (213 files, 2,322 tests) comes from the second run. The end-to-end count (33 tests in 10 files) comes from `npx playwright test --list`. The end-to-end suite was not run.
+- Art dates in the write-up: 2026-11-29 to 2026-12-02, from the `docs/licenses.md` rows (the foliage-1 row is dated 2026-12-02).
+- Estimated credits used: not measured in this session.
