@@ -31,6 +31,7 @@ import type { SceneManager } from 'world-view/pixi';
 import { artReady } from '../scene/artStore';
 import { stepReveal } from '../scene/reveal';
 import { createAmbient, stepAmbient } from '../scene/ambient';
+import { createGameParticles } from './gameParticles';
 import { createGardenAudio, type GardenAudio } from '../audio/gardenAudio';
 import { createTonePlayer } from '../audio/tonePlayer';
 import { loadSegments } from '../journeys/journeys';
@@ -349,6 +350,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   // The decoration of the hall, painted into this layer in both modes (hall-level design 2.9), and the light it follows.
   const decorRef = useRef<HTMLDivElement>(null);
   const wispRef = useRef<HTMLDivElement>(null);
+  const particlesRef = useRef<HTMLCanvasElement>(null);
   const lightingRef = useRef<HallLighting>(createLighting(0));
   // Bloom (bloom-garden design section 8): the picture of the plants, the keys that act at once, the event that a save sends on
   // the next frame, and the line a save leaves until the next action.
@@ -404,6 +406,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     let reveal = 0;
     // The ambient motion of this play (art-and-theme Req 6.1, 6.2, 6.4): one clock on the session delta, read by the scene.
     const ambient = createAmbient();
+    // The fireflies and the motes of this play, on their canvas (Req 6.3).
+    const particles = particlesRef.current === null ? null : createGameParticles(particlesRef.current);
     let wispTrails: WispTrails = NO_TRAILS;
     // The head view of the simulated pointer (marrow's head view, Req 6.7). It is reset with each play.
     let headState = createHeadView();
@@ -587,6 +591,17 @@ export function GardenStage(props: GardenStageProps): ReactElement {
       wispTrails = stepWispTrails(wispTrails, pointers, frameInput.motion);
       const wispLayer = wispRef.current;
       if (wispLayer !== null) paintLayer(wispLayer, wispItems(pointers, wispTrails, ASPECT));
+      // The particles move on the ambient clock, so Pause, a hidden tab and the hold freeze them; Reduced has none (Req 6.3 to 6.5).
+      particles?.step({
+        targets: frameTargets(step.state),
+        state: step.state,
+        frame: env.reach.frame,
+        hall: env.content.hall,
+        lighting: lightingRef.current,
+        sessionMs: sessionClockRef.current,
+        timeMs: ambient.timeMs,
+        motion: frameInput.motion,
+      });
       if (play !== null) {
         // Camera mode writes the markers and rings to the DOM here, not through React (13.3).
         setTrackingLost(cameraStep?.overlayVisible ?? false);
@@ -652,6 +667,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     return () => {
       alive = false;
       browserFrames.cancel(handle);
+      particles?.dispose();
       unsubscribe();
       source.dispose();
       audio.dispose();
@@ -834,6 +850,13 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
         />
         <div ref={decorRef} className="garden-decor" aria-hidden="true" />
+        <canvas
+          ref={particlesRef}
+          className="garden-particles"
+          data-particles=""
+          aria-hidden="true"
+          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
+        />
         {props.camera ? null : targets.map((target) =>
           target.centre === null ? null : (
             <div
