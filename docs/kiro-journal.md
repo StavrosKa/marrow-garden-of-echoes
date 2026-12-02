@@ -2949,3 +2949,9 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Seen in a Playwright screenshot at 1280 x 720: dust over the sky and the dark foot of the backdrop, faint warm fireflies, the title and the panel unchanged.
 - Tests: `homeParticles.test.tsx` (the count per area and its cap; radius, opacity and phase vary and larger is faster; the drift on a sine and the wrap at the edges; a long step moves no further than the longest; the hook draws at a pixel ratio of 2 when the device has 3, runs nothing under reduced motion, and draws nothing while hidden). `Home.look.test.tsx`: the canvas test keeps its checks; its name no longer says the canvas is empty.
 - Gates: typecheck and lint exit 0; `npm test` 213 files, 2315 tests passed; `npm run test:e2e -- --workers=1`: 33 passed (12.2 min).
+
+## 2026-12-02 - art-and-theme task 3, the owner's visual check
+
+- Tool: Claude Code (Opus 5.5). No code changed.
+- The owner ran M1 to M7 on `npm run dev` at http://localhost:5173/garden/ (the Home particles and their rebuild on resize; the sway of the foliage and grass and the fog drift in the Lantern Glade; fireflies around lit lanterns only and never over the chosen one; the hall drapes and the candle motes; Pause and the tracking hold freezing everything; Gentle; Reduced and the system reduced-motion preference on Home) and reported: "all good" (2026-12-02). No step failed and no change was asked for.
+- Open: 3.5 (falling leaves, optional) is not done; the night2 fill of the forest's layer-1 that hides the sky (see the 3.2 entry) is waiting for the owner's decision.
