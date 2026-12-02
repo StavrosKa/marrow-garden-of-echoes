@@ -84,7 +84,9 @@ import { motionAt } from './motion';
 import { InstructionLine } from './InstructionLine';
 import { PauseScreen } from './PauseScreen';
 import { PlayArea } from './PlayArea';
-import { DwellRing, dwellRingsOf } from './DwellRing';
+import { DwellRing, dwellRingsOf, RING_MARGIN } from './DwellRing';
+import { flameRingCss, flameRingOf } from './flameRing';
+import { NO_TRAILS, stepWispTrails, wispItems, type WispTrails } from './wisp';
 
 /** The play area is 16:9, as the playground's is. The scene's aspect and the pointer's aspect are both this. */
 const ASPECT = 16 / 9;
@@ -157,15 +159,12 @@ export function markerStyleOf(shape: DrawnTarget['shape'], art = false): CSSProp
   }
 }
 
-/** A radius in play-area units to the CSS of a disc of that radius (its diameter is 2 r, over the play aspect for width). */
-const RING_EDGE = 0.02;
-
 /**
- * The DOM items of the camera-mode play layer for one frame: a marker per drawn target, a dwell ring per ring of the
- * ring rule, and one hand orb per valid pointer (garden-level 13.3, approved: orbs in camera play only). Each item's
- * geometry is the one the hit test and the drawing use (targetScreen, via drawnTargetsOf and dwellRingsOf).
+ * The DOM items of the camera-mode play layer for one frame: a marker per drawn target and a dwell ring per ring of the ring
+ * rule. Each item's geometry is the one the hit test and the drawing use (targetScreen, via drawnTargetsOf and dwellRingsOf).
+ * The hands are wisps, painted on their own layer in both modes (wisp.ts, art-and-theme Req 5.6); they replace the orbs of 13.3.
  */
-export function cameraLayerItems(state: GardenState, frame: ProjectionFrame, cameraStep: InputFrameStep | null): LayerItem[] {
+export function cameraLayerItems(state: GardenState, frame: ProjectionFrame): LayerItem[] {
   const targets = drawnTargetsOf(state, frame, state.view.interaction);
   const items: LayerItem[] = [];
   for (const target of targets) {
@@ -186,12 +185,13 @@ export function cameraLayerItems(state: GardenState, frame: ProjectionFrame, cam
       },
     });
   }
+  // The ring has the simulated stage's look (flameRing.ts) and the same outer radius (Req 5.7).
   for (const ring of dwellRingsOf(state.dwell, targets)) {
-    const fraction = Math.max(0, Math.min(1, ring.progress));
-    const size = (ring.radius + RING_EDGE) * 2 * PERCENT;
+    const size = (ring.radius + RING_MARGIN) * 2 * PERCENT;
+    const flame = flameRingOf(ring.progress);
     items.push({
       key: `ring-${ring.id}`,
-      attributes: { 'aria-hidden': 'true' },
+      attributes: { 'data-camera-ring': ring.id, 'data-progress': String(flame.progress), 'aria-hidden': 'true' },
       style: {
         position: 'absolute',
         left: `${(ring.centre.x / ASPECT) * PERCENT}%`,
@@ -199,28 +199,8 @@ export function cameraLayerItems(state: GardenState, frame: ProjectionFrame, cam
         width: `${size / ASPECT}%`,
         height: `${size}%`,
         transform: CENTRED,
-        'border-radius': '50%',
         'pointer-events': 'none',
-        background: `conic-gradient(${theme.lanternWarm} ${fraction * 360}deg, ${theme.grey7} 0deg)`,
-      },
-    });
-  }
-  for (const pointer of cameraStep?.pointers ?? []) {
-    if (!pointer.valid || pointer.wrist === undefined) continue;
-    const at = pointer.pos;
-    items.push({
-      key: `orb-${pointer.wrist}`,
-      attributes: { 'data-orb': pointer.wrist, 'aria-hidden': 'true' },
-      style: {
-        position: 'absolute',
-        left: `${(at.x / ASPECT) * PERCENT}%`,
-        top: `${at.y * PERCENT}%`,
-        width: '2.5%',
-        height: `${(2.5 * ASPECT)}%`,
-        transform: CENTRED,
-        'border-radius': '50%',
-        'pointer-events': 'none',
-        background: theme.lanternGlow,
+        ...flameRingCss(flame),
       },
     });
   }
@@ -367,6 +347,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
   const layerRef = useRef<HTMLDivElement>(null);
   // The decoration of the hall, painted into this layer in both modes (hall-level design 2.9), and the light it follows.
   const decorRef = useRef<HTMLDivElement>(null);
+  const wispRef = useRef<HTMLDivElement>(null);
   const lightingRef = useRef<HallLighting>(createLighting(0));
   // Bloom (bloom-garden design section 8): the picture of the plants, the keys that act at once, the event that a save sends on
   // the next frame, and the line a save leaves until the next action.
@@ -420,6 +401,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     lightingRef.current = createLighting(env.content.hall.candles.slots.length);
     // The colour reveal of this play (art-and-theme Req 4.4). It only grows, and Whisper Glade keeps it.
     let reveal = 0;
+    let wispTrails: WispTrails = NO_TRAILS;
     // The head view of the simulated pointer (marrow's head view, Req 6.7). It is reset with each play.
     let headState = createHeadView();
     /** The backdrop the scene should show. It moves once, from the lantern forest to the Whisper Glade (Req 2.4). */
@@ -596,11 +578,15 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           scene.setTargetColour(lit.id, lit.colour);
         }
       }
+      // The wisps of the hands or the mouse, with their short trails, in both modes and without a React render (Req 5.6).
+      wispTrails = stepWispTrails(wispTrails, pointers, frameInput.motion);
+      const wispLayer = wispRef.current;
+      if (wispLayer !== null) paintLayer(wispLayer, wispItems(pointers, wispTrails, ASPECT));
       if (play !== null) {
-        // Camera mode writes the markers, rings and hand orbs to the DOM here, not through React (13.3).
+        // Camera mode writes the markers and rings to the DOM here, not through React (13.3).
         setTrackingLost(cameraStep?.overlayVisible ?? false);
         const layer = layerRef.current;
-        if (layer !== null) paintLayer(layer, cameraLayerItems(step.state, env.reach.frame, cameraStep));
+        if (layer !== null) paintLayer(layer, cameraLayerItems(step.state, env.reach.frame));
       } else {
         redraw();
       }
@@ -867,6 +853,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           <DwellRing key={ring.id} id={ring.id} centre={ring.centre} radius={ring.radius} progress={ring.progress} aspect={ASPECT} />
         ))}
         {props.camera ? <div ref={layerRef} className="garden-layer" /> : null}
+        <div ref={wispRef} className="garden-layer garden-wisps" aria-hidden="true" />
       </PlayArea>
       {props.camera && trackingLost && !paused ? (
         <MarrowCopyProvider value={gardenMarrowCopy}>
