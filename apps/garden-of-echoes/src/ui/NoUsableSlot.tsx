@@ -18,7 +18,7 @@ export function NoUsableSlot({ onRetry, onTryWithout }: NoUsableSlotProps): Reac
     <main className="garden-no-slot">
       <p className="garden-explanation">{gardenMarrowCopy.calibration.noUsableSlot}</p>
       <div className="garden-actions">
-        <button type="button" className="garden-button" onClick={onRetry}>
+        <button type="button" className="garden-button garden-button--primary" onClick={onRetry}>
           {gardenMarrowCopy.calibration.retryCalibration}
         </button>
         <button type="button" className="garden-button" onClick={onTryWithout}>

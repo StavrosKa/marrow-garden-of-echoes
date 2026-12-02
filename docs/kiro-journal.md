@@ -2875,3 +2875,15 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 - Tests changed in their expected values, not in what they check: `themeCss.test.ts` has the new token map, and the alpha properties are checked as their token at the steering's alpha; `theme.test.ts` lists the source lines of the two new tokens. The contrast pairs of `theme.contrast.test.ts` pass on the new values.
 - Seen in the browser: Home on `night`, the title in Cormorant Garamond and the text in Atkinson Hyperlegible, both loaded from the dev server.
 - Gates: typecheck and lint exit 0; `npm test` 203 files, 2268 tests passed; `npm run test:e2e -- --workers=1`: 31 passed (9.7 min).
+
+## 2026-12-02 - art-and-theme 2.2, candle-lit panels and buttons
+
+- Tool: Claude Code (Opus 5.5).
+- `ui/setup.css`: one panel rule for the app's panels (`.garden-panel`, `.garden-home`, `.garden-setup`, `.garden-no-slot`) and marrow's `.marrow-panel` under `.garden-theme` (hand choice, calibration, tracking-lost): night, the 35% lanternWarm border, radius 16 px and a soft lanternWarm glow. marrow has no property for a glow, so the app styles its class; nothing under `packages/` changes. Panel headings in the title font, weight 600, with letter spacing.
+- Buttons: `.garden-button` (and marrow's `.marrow-button`) is the secondary look, night2 with bone text and a lanternWarm border, 18 px; `--primary` is lanternWarm with night text, bold. Primary: Start or "Visit my garden" on Home, Retry on the no-usable-slot screen, Resume in Pause. The focus ring on every button class: 3 px of the glow, offset 2 px, over a 2 px night box-shadow gap.
+- `ui/App.tsx`: the stage is inside `ThemeProvider` too. Before, its Pause panel and the tracking-lost overlay read marrow's neutral grey defaults. `theme.css`: the themed root is `calc(100dvh - 16px)` tall, so a themed screen adds no page scroll (it was 100vh inside the body's 8 px margins).
+- Req 5.5: the instruction line and the level title sit in their own rows on the night page, not over the scene, so their band is the page itself (night at 1.0). Pause dims the world with the night scrim at 0.6, and tracking-lost with marrow's overlay over the held scene; both already existed and now take the night tokens.
+- The end card named in the prompt no longer exists: Bloom ends the journey (bloom-garden).
+- Tests: `setupCss.test.ts` reads rules by selector list now (the button and panel rules list the app's class and marrow's), and checks the focus ring on both button classes, 18 px buttons (stricter than the 16 px it checked before), the primary and secondary looks, and the panel rule on every panel class. `noHexInComponents.test.ts` (new): no file of `ui/` other than `theme.ts` writes a #RRGGBB colour.
+- Seen in the browser: Home as a panel with the primary Start and the focus ring on Tab; the Pause panel with the same look over the stage; no page scroll.
+- Gates: typecheck and lint exit 0; `npm test` 204 files, 2272 tests passed; `npm run test:e2e -- --workers=1`: 31 passed (12.5 min).

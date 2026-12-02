@@ -184,7 +184,10 @@ export function App({ camera, gardenStore }: AppProps = {}): ReactElement {
       </ThemeProvider>
     );
   }
+  // The stage takes the theme too, so its Pause panel, buttons and tracking-lost overlay read the app's --marrow-* values
+  // and not marrow's neutral defaults (art-and-theme Req 5.3).
   return (
+    <ThemeProvider>
     <GardenStage
       stage={journey === 'visit' ? 'bloom' : FIRST_STAGE}
       gardenStore={store}
@@ -197,6 +200,7 @@ export function App({ camera, gardenStore }: AppProps = {}): ReactElement {
       onTryWithout={() => send({ kind: 'tryWithout' })}
       onRecalibrate={() => send({ kind: 'recalibrate' })}
     />
+    </ThemeProvider>
   );
 }
 

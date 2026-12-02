@@ -31,7 +31,7 @@ export function Home({ onStart, onTryWithout, garden = null, onVisit }: HomeProp
       <div className="garden-actions">
         {saved ? (
           <>
-            <button type="button" className="garden-button" onClick={onVisit}>
+            <button type="button" className="garden-button garden-button--primary" onClick={onVisit}>
               {GARDEN_COPY.home.visit}
             </button>
             <button type="button" className="garden-button" onClick={onStart}>
@@ -39,7 +39,7 @@ export function Home({ onStart, onTryWithout, garden = null, onVisit }: HomeProp
             </button>
           </>
         ) : (
-          <button type="button" className="garden-button" onClick={onStart}>
+          <button type="button" className="garden-button garden-button--primary" onClick={onStart}>
             {GARDEN_COPY.home.start}
           </button>
         )}

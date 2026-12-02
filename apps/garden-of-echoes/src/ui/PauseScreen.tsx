@@ -64,7 +64,7 @@ function PauseMenu({ onResume, onContinueHelp, onRecalibrate, onRestart, onExit 
     <div className="garden-overlay" role="dialog" aria-modal="true" aria-label={copy.pause.pause} onKeyDown={keepFocusInside}>
       <div className="garden-panel">
         <h2 className="garden-panel__title">{copy.pause.pause}</h2>
-        <button ref={resume} type="button" className="garden-button" onClick={onResume}>
+        <button ref={resume} type="button" className="garden-button garden-button--primary" onClick={onResume}>
           {GARDEN_COPY.pause.resume}
         </button>
         <button type="button" className="garden-button" onClick={onRecalibrate}>

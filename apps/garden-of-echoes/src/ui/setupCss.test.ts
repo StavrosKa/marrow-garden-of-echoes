@@ -1,16 +1,56 @@
-// The setup stylesheet (requirements 24.1, 24.3). The test reads the file as text, so it runs under Node.
+// The setup stylesheet (requirements 24.1, 24.3; art-and-theme Req 5.3, 5.4). The test reads the file as text, so it runs
+// under Node. A rule may list several selectors (the app's class and marrow's), so a rule is found by one of its selectors.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const CSS = readFileSync(new URL('./setup.css', import.meta.url), 'utf8');
+const CSS = readFileSync(new URL('./setup.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** The bodies of every rule whose selector list contains `selector` exactly. */
+function rulesFor(selector: string): string {
+  const bodies: string[] = [];
+  for (const match of CSS.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    const selectors = (match[1] ?? '').split(',').map((part) => part.trim());
+    if (selectors.includes(selector)) bodies.push(match[2] ?? '');
+  }
+  return bodies.join('\n');
+}
 
 describe('setup stylesheet (requirements 24.1, 24.3)', () => {
-  it('24.1: the buttons show a focus ring in the focus colour of the theme', () => {
-    expect(CSS).toMatch(/\.garden-button:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--marrow-color-focus\)/);
+  it('24.1, 5.4: every button class shows the focus ring: 3 px of the focus colour outside a 2 px night gap', () => {
+    for (const selector of ['.garden-button:focus-visible', '.garden-theme .marrow-button:focus-visible']) {
+      const rule = rulesFor(selector);
+      expect(rule, selector).toMatch(/outline:\s*3px solid var\(--marrow-color-focus\)/);
+      expect(rule, selector).toMatch(/outline-offset:\s*2px/);
+      expect(rule, selector).toMatch(/box-shadow:\s*0 0 0 2px var\(--marrow-color-bg\)/);
+    }
   });
 
-  it('24.3: the button text is at least 16 px', () => {
-    const button = /\.garden-button\s*\{([^}]*)\}/.exec(CSS)?.[1] ?? '';
-    expect(button).toMatch(/font-size:\s*1rem/);
+  it('24.3, 5.4: the button text is 18 px (1.125rem), above the 16 px minimum', () => {
+    for (const selector of ['.garden-button', '.garden-theme .marrow-button']) {
+      expect(rulesFor(selector), selector).toMatch(/font-size:\s*1\.125rem/);
+    }
+  });
+
+  it('5.4: a secondary button is night2 with a lanternWarm border, a primary button lanternWarm with night text', () => {
+    const secondary = rulesFor('.garden-button');
+    expect(secondary).toMatch(/background:\s*var\(--marrow-color-surface-2\)/);
+    expect(secondary).toMatch(/border:\s*1px solid var\(--marrow-color-accent\)/);
+    const primary = rulesFor('.garden-button--primary');
+    expect(primary).toMatch(/background:\s*var\(--marrow-color-accent\)/);
+    expect(primary).toMatch(/color:\s*var\(--marrow-color-accent-text\)/);
+  });
+
+  it('5.3: every panel is night with the 35% border, radius 16 px and a lanternWarm glow', () => {
+    for (const selector of ['.garden-panel', '.garden-home', '.garden-setup', '.garden-no-slot', '.garden-theme .marrow-panel']) {
+      const rule = rulesFor(selector);
+      expect(rule, selector).toMatch(/background:\s*var\(--marrow-color-surface\)/);
+      expect(rule, selector).toMatch(/border:\s*1px solid var\(--marrow-color-border\)/);
+      expect(rule, selector).toMatch(/border-radius:\s*1rem/);
+      expect(rule, selector).toMatch(/box-shadow:[^;]*rgba\(240, 168, 64,/);
+    }
+  });
+
+  it('no rule removes an outline', () => {
+    expect(CSS).not.toMatch(/outline\s*:\s*(none|0)\b/i);
   });
 });

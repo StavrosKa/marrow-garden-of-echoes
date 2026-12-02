@@ -31,7 +31,8 @@
   background: var(--marrow-color-bg);
   color: var(--marrow-color-text);
   font-family: var(--marrow-font-ui);
-  min-height: 100vh;
+  /* The window inside the body's 8 px margins, so a themed screen never adds a page scroll. */
+  min-height: calc(100dvh - 16px);
 }
 
 /* The page behind every screen and stage is night, never the browser's white (art-and-theme Req 5.3). */

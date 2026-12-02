@@ -13,6 +13,38 @@
   color: var(--marrow-color-text);
 }
 
+/*
+ * The candle-lit panel (art-and-motion.md, "Interface tokens"; art-and-theme Req 5.3): night, a 1 px lanternWarm border at
+ * 35% (--marrow-color-border), radius 16 px and a soft lanternWarm glow. The app's own panels and marrow's .marrow-panel
+ * (hand choice, calibration, tracking-lost) take the same rule; marrow has no property for the glow, so the app styles
+ * the class, and nothing under packages/ changes.
+ */
+.garden-home,
+.garden-setup,
+.garden-no-slot,
+.garden-panel,
+.garden-theme .marrow-panel {
+  background: var(--marrow-color-surface);
+  border: 1px solid var(--marrow-color-border);
+  border-radius: 1rem;
+  box-shadow: 0 0 1.75rem rgba(240, 168, 64, 0.18), 0 0 0.25rem rgba(240, 168, 64, 0.12);
+}
+.garden-home,
+.garden-setup,
+.garden-no-slot {
+  width: min(100% - 2rem, 44rem);
+  box-sizing: border-box;
+  margin: 2rem auto;
+}
+.garden-home h1,
+.garden-panel__title,
+.garden-theme .marrow-panel h2 {
+  font-family: var(--marrow-font-title);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--marrow-color-text);
+}
+
 .garden-home h1 {
   font-family: var(--marrow-font-title);
   margin: 0;
@@ -36,21 +68,41 @@
   color: var(--marrow-color-text);
 }
 
-.garden-button {
+/*
+ * Buttons (art-and-motion.md, "Interface tokens"; art-and-theme Req 5.4): the secondary look is night2 with bone text and a
+ * lanternWarm border, the primary look lanternWarm with night text. 18 px text. marrow's buttons take the same rules.
+ */
+.garden-button,
+.garden-theme .marrow-button {
   min-height: 2.75rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.25rem;
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.125rem;
   color: var(--marrow-color-text);
   background: var(--marrow-color-surface-2);
-  border: 1px solid var(--marrow-color-border);
-  border-radius: 0.25rem;
+  border: 1px solid var(--marrow-color-accent);
+  border-radius: 0.5rem;
   cursor: pointer;
 }
+.garden-button--primary,
+.garden-theme .marrow-button--primary {
+  font-weight: 700;
+  color: var(--marrow-color-accent-text);
+  background: var(--marrow-color-accent);
+  border-color: var(--marrow-color-accent);
+}
+.garden-theme .marrow-button:disabled {
+  color: var(--marrow-color-text-muted);
+  background: var(--marrow-color-surface-2);
+  border-color: var(--marrow-color-border);
+}
 
-.garden-button:focus-visible {
+/* The focus ring: 3 px of the glow outside a 2 px night gap, on every button, never removed (Req 5.4). */
+.garden-button:focus-visible,
+.garden-theme .marrow-button:focus-visible {
   outline: 3px solid var(--marrow-color-focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--marrow-color-bg);
 }
 
 /* The calibration explainer: the painted area, the ring and the sentence (requirement 11). */
