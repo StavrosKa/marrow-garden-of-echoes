@@ -7,7 +7,7 @@
 import type { Vec2 } from 'marrow/core';
 
 /** The caps per scene (art-and-motion.md, "Ambient motion budget"). Rule: change only with the owner's approval. */
-export const PARTICLE_CAP = Object.freeze({ fireflies: 16, motes: 16 });
+export const PARTICLE_CAP = Object.freeze({ fireflies: 16, motes: 16, leaves: 8 });
 
 /** Tune values. */
 export const PARTICLE_TUNING = Object.freeze({
@@ -34,6 +34,19 @@ export const PARTICLE_TUNING = Object.freeze({
   moteMsMax: 12000,
   moteSizeMin: 0.002,
   moteSizeMax: 0.004,
+  /**
+   * Falling leaves (art-and-theme Req 6.8; owner's choice 2026-12-02: oval dots, in both glades): they fall in the side bands
+   * only, the outer `leafBand` of the width on each side, swaying by `leafSway` (of the height), from just above the frame to
+   * just below it, turning gently. Their long and short half-axes are in play-area heights.
+   */
+  leafBand: 0.2,
+  leafSway: 0.025,
+  leafFallMsMin: 14000,
+  leafFallMsMax: 22000,
+  leafLengthMin: 0.012,
+  leafLengthMax: 0.018,
+  leafWidthShare: 0.45,
+  leafTurn: 0.7,
 });
 
 /** What a particle circles or rises from: its point on the screen and a reach (a hit radius for a lantern). */
@@ -65,10 +78,13 @@ export interface ParticleDraw {
   size: number;
   alpha: number;
   visible: boolean;
+  /** A leaf's turn in radians, and which of the foliage tones it takes (0 to 1). Unused by the round dots. */
+  angle: number;
+  tone: number;
 }
 
 export interface ParticlePool {
-  readonly kind: 'fireflies' | 'motes';
+  readonly kind: 'fireflies' | 'motes' | 'leaves';
   readonly seeds: readonly Seed[];
   readonly out: readonly ParticleDraw[];
 }
@@ -82,7 +98,7 @@ export function createPool(kind: ParticlePool['kind'], count: number, random: ()
   const out: ParticleDraw[] = [];
   for (let i = 0; i < count; i += 1) {
     seeds.push({ a: random(), b: random(), c: random(), d: random(), e: random() });
-    out.push({ x: 0, y: 0, size: 0, alpha: 0, visible: false });
+    out.push({ x: 0, y: 0, size: 0, alpha: 0, visible: false, angle: 0, tone: 0 });
   }
   return { kind, seeds, out };
 }
@@ -150,5 +166,39 @@ export function stepPool(
     if (pool.kind === 'fireflies') placeFirefly(seed, anchor, timeMs, out);
     else placeMote(seed, anchor, timeMs, out);
     out.visible = out.alpha > 0 && !insideAny(out.x, out.y, active);
+  }
+}
+
+/**
+ * A leaf falls in its side band: its band and column, speed, sway and turn come from its seed, and it loops from just above
+ * the frame to just below it. In play-area units for a frame of `aspect`.
+ */
+function placeLeaf(seed: Seed, aspect: number, timeMs: number, out: ParticleDraw): void {
+  const t = PARTICLE_TUNING;
+  const period = lerp(t.leafFallMsMin, t.leafFallMsMax, seed.a);
+  const progress = (((timeMs / period + seed.b) % 1) + 1) % 1;
+  const band = t.leafBand * aspect;
+  // The column keeps the whole sway inside the band, so a leaf never enters the middle of the frame.
+  const inner = Math.max(0, band - 2 * t.leafSway);
+  const column = t.leafSway + seed.c * inner;
+  const swayed = column + t.leafSway * Math.sin(seed.d * TAU + progress * TAU * 2);
+  out.x = seed.e < 0.5 ? swayed : aspect - swayed;
+  out.y = -0.05 + progress * 1.1;
+  out.size = lerp(t.leafLengthMin, t.leafLengthMax, seed.d);
+  out.angle = seed.c * TAU + t.leafTurn * Math.sin(seed.a * TAU + progress * TAU * 3);
+  out.tone = seed.e < 0.5 ? seed.e * 2 : (seed.e - 0.5) * 2;
+  out.alpha = 0.85;
+}
+
+/** Writes this frame's leaves: all of the pool while `on`, none otherwise; none in an active hit circle (Req 6.8, 6.3). */
+export function stepLeaves(pool: ParticlePool, on: boolean, aspect: number, timeMs: number, active: readonly ActiveCircle[]): void {
+  for (let i = 0; i < pool.out.length; i += 1) {
+    const out = pool.out[i] as ParticleDraw;
+    if (!on) {
+      out.visible = false;
+      continue;
+    }
+    placeLeaf(pool.seeds[i] as Seed, aspect, timeMs, out);
+    out.visible = !insideAny(out.x, out.y, active);
   }
 }

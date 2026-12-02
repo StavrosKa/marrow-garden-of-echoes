@@ -2,7 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import type { DrawnTarget } from '../session/stageDriver';
 import { activeCirclesOf, fireflyAnchors } from './gameParticles';
-import { createPool, PARTICLE_CAP, PARTICLE_TUNING, stepPool, type ParticleAnchor } from './particles';
+import { TUNING } from 'marrow/core';
+import lanternContent from '../stages/lantern-glade/content.json';
+import whisperContent from '../stages/whisper-glade/content.json';
+import { createPool, PARTICLE_CAP, PARTICLE_TUNING, stepLeaves, stepPool, type ParticleAnchor } from './particles';
 
 /** A seeded random source, so every run sees the same particles. */
 function seeded(seed: number): () => number {
@@ -29,7 +32,7 @@ describe('game particles (art-and-theme 3.3)', () => {
   it('6.3: the pools are made at the caps, and never draw more than the cap', () => {
     const fireflies = createPool('fireflies', PARTICLE_CAP.fireflies, seeded(1));
     const motes = createPool('motes', PARTICLE_CAP.motes, seeded(2));
-    expect(PARTICLE_CAP).toEqual({ fireflies: 16, motes: 16 });
+    expect(PARTICLE_CAP).toEqual({ fireflies: 16, motes: 16, leaves: 8 });
     expect(fireflies.out).toHaveLength(16);
     expect(motes.out).toHaveLength(16);
     const anchors = anchorsOf(16);
@@ -128,5 +131,60 @@ describe('game particles (art-and-theme 3.3)', () => {
     stepPool(pool, anchors, 1, PARTICLE_TUNING.firefliesPerLantern, 500, []);
     expect(anchors[0]).toBe(firstAnchor);
     expect(pool.out[0]).toBe(firstDot);
+  });
+});
+
+const ASPECT = 16 / 9;
+
+describe('falling leaves (art-and-theme 3.5)', () => {
+  it('6.8: at most 8 leaves, and none while they are off', () => {
+    const pool = createPool('leaves', PARTICLE_CAP.leaves, seeded(9));
+    expect(pool.out).toHaveLength(8);
+    stepLeaves(pool, true, ASPECT, 1000, []);
+    expect(pool.out.filter((leaf) => leaf.visible)).toHaveLength(8);
+    stepLeaves(pool, false, ASPECT, 1000, []);
+    expect(pool.out.every((leaf) => !leaf.visible)).toBe(true);
+  });
+
+  it('6.8: leaves fall in the side bands only and never reach a lantern, spirit or path slot at the largest hit radius', () => {
+    const slots = [...lanternContent.slots, ...whisperContent.spiritSlots, whisperContent.pathSlots.fireflies, whisperContent.pathSlots.candles];
+    const band = PARTICLE_TUNING.leafBand * ASPECT;
+    const pool = createPool('leaves', PARTICLE_CAP.leaves, seeded(10));
+    let fell = false;
+    for (let t = 0; t < 90000; t += 137) {
+      const before = pool.out.map((leaf) => leaf.y);
+      stepLeaves(pool, true, ASPECT, t, []);
+      pool.out.forEach((leaf, i) => {
+        if (leaf.y > (before[i] ?? 0)) fell = true;
+        const reach = leaf.size;
+        expect(leaf.x - reach <= band || leaf.x + reach >= ASPECT - band, `x ${leaf.x}`).toBe(true);
+        expect(leaf.x).toBeGreaterThanOrEqual(-reach);
+        expect(leaf.x).toBeLessThanOrEqual(ASPECT + reach);
+        for (const slot of slots) {
+          expect(Math.hypot(leaf.x - slot.x, leaf.y - slot.y)).toBeGreaterThan(TUNING.hitRadiusMax + reach);
+        }
+      });
+    }
+    expect(fell).toBe(true);
+  });
+
+  it('6.8 6.4: a leaf turns gently, and a frozen clock freezes it', () => {
+    const pool = createPool('leaves', PARTICLE_CAP.leaves, seeded(11));
+    stepLeaves(pool, true, ASPECT, 5000, []);
+    const before = JSON.stringify(pool.out);
+    stepLeaves(pool, true, ASPECT, 5000, []);
+    expect(JSON.stringify(pool.out)).toBe(before);
+    const angles = pool.out.map((leaf) => leaf.angle);
+    stepLeaves(pool, true, ASPECT, 5600, []);
+    pool.out.forEach((leaf, i) => expect(Math.abs(leaf.angle - (angles[i] ?? 0))).toBeLessThanOrEqual(2 * PARTICLE_TUNING.leafTurn));
+  });
+
+  it('6.8: a leaf inside an active hit circle is not drawn', () => {
+    const pool = createPool('leaves', PARTICLE_CAP.leaves, seeded(12));
+    stepLeaves(pool, true, ASPECT, 2000, []);
+    const leaf = pool.out[0];
+    if (leaf === undefined) throw new Error('no leaf');
+    stepLeaves(pool, true, ASPECT, 2000, [{ centre: { x: leaf.x, y: leaf.y }, radius: 0.05 }]);
+    expect(pool.out[0]?.visible).toBe(false);
   });
 });

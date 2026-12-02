@@ -18,6 +18,9 @@ class FakeContext {
   arc(): void {
     this.calls.push('arc');
   }
+  ellipse(): void {
+    this.calls.push('ellipse');
+  }
   fill(): void {}
 }
 
@@ -27,7 +30,7 @@ function fakeCanvas(ctx: FakeContext) {
 
 const lit: DrawnTarget = { id: 'lantern-0', shape: 'lantern', index: 0, lit: true, active: false, centre: { x: 0.6, y: 0.4 }, radius: 0.08 };
 
-function frameOf(motion: ParticleFrame['motion'], timeMs: number): ParticleFrame {
+function frameOf(motion: ParticleFrame['motion'], timeMs: number, leaves = false, reveal = 0): ParticleFrame {
   return {
     targets: [lit],
     state: createGarden(loadSegments(segmentsJson)),
@@ -37,6 +40,8 @@ function frameOf(motion: ParticleFrame['motion'], timeMs: number): ParticleFrame
     sessionMs: timeMs,
     timeMs,
     motion,
+    leaves,
+    reveal,
   };
 }
 
@@ -70,6 +75,23 @@ describe('the particle canvas (art-and-theme 3.3)', () => {
     ctx.calls.length = 0;
     for (let i = 0; i < 5; i += 1) particles.step(frameOf('reduced', 1000 + i * 16));
     expect(ctx.calls).toEqual(['clear']);
+    particles.dispose();
+  });
+
+  it('6.8: leaves fall as oval dots in the glades, grey alone before the reveal and with a coloured tone over it after', () => {
+    const ctx = new FakeContext();
+    const particles = createGameParticles(fakeCanvas(ctx), () => 0.3);
+    particles.step(frameOf('full', 1000, false));
+    expect(ctx.calls).not.toContain('ellipse');
+    ctx.calls.length = 0;
+    particles.step(frameOf('full', 1000, true, 0));
+    expect(ctx.calls.filter((call) => call === 'ellipse')).toHaveLength(8);
+    ctx.calls.length = 0;
+    particles.step(frameOf('full', 1000, true, 0.5));
+    expect(ctx.calls.filter((call) => call === 'ellipse')).toHaveLength(16);
+    ctx.calls.length = 0;
+    particles.step(frameOf('reduced', 1016, true, 0.5));
+    expect(ctx.calls).not.toContain('ellipse');
     particles.dispose();
   });
 

@@ -601,6 +601,9 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         sessionMs: sessionClockRef.current,
         timeMs: ambient.timeMs,
         motion: frameInput.motion,
+        // Leaves fall in the two glades only (Req 6.8), grey until the reveal colours them.
+        leaves: wanted === 'lantern' || wanted === 'whisper',
+        reveal,
       });
       if (play !== null) {
         // Camera mode writes the markers and rings to the DOM here, not through React (13.3).

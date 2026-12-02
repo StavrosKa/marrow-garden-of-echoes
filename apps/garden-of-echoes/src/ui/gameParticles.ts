@@ -1,4 +1,4 @@
-// The particle canvas of the game (art-and-theme Req 6.3, 6.4, 6.5; design 5b). The stage keeps one of these per play and
+// The particle canvas of the game (art-and-theme Req 6.3, 6.4, 6.5, 6.8; design 5b). The stage keeps one of these per play and
 // calls `step` once per frame with the shared animation time. The anchors are the lit lanterns on the screen (fireflies) and
 // the lit candles of the hall (motes); the pools, the anchor arrays and the colour strings are made once, so a frame
 // allocates nothing of its own. In Reduced motion the canvas is cleared once and stays empty.
@@ -9,7 +9,7 @@ import { placeholderPointOf, type DrawnTarget, type GardenState } from '../sessi
 import { backDoorView } from '../stages/whisper-hall/backDoor';
 import type { WhisperHallContent } from '../stages/whisper-hall/content';
 import { candleLight, type HallLighting } from '../stages/whisper-hall/lighting';
-import { createPool, PARTICLE_CAP, PARTICLE_TUNING, stepPool, type ActiveCircle, type ParticleAnchor, type ParticlePool } from './particles';
+import { createPool, PARTICLE_CAP, PARTICLE_TUNING, stepLeaves, stepPool, type ActiveCircle, type ParticleAnchor, type ParticlePool } from './particles';
 import { theme } from './theme';
 
 /** The pixel ratio of the canvas is capped, as the scene's is (performance-budget.md). */
@@ -32,11 +32,16 @@ export interface ParticleFrame {
   /** The shared animation time (scene/ambient.ts): the particles move on it. */
   readonly timeMs: number;
   readonly motion: MotionLevel;
+  /** Whether leaves fall: in the two glades only (owner's choice, 2026-12-02). Default false. */
+  readonly leaves?: boolean;
+  /** The colour reveal, 0 to 1: the leaves are grey in the dead world and take the foliage tones with it. Default 0. */
+  readonly reveal?: number;
 }
 
 export interface GameParticles {
   readonly fireflies: ParticlePool;
   readonly motes: ParticlePool;
+  readonly leaves: ParticlePool;
   /** Writes this frame's particles and paints them on the canvas. */
   step(input: ParticleFrame): void;
 }
@@ -109,6 +114,40 @@ function paintPool(ctx: CanvasRenderingContext2D, pool: ParticlePool, scale: num
   ctx.globalAlpha = 1;
 }
 
+/** The leaf tones, light enough to read over the dark foliage: grey in the dead world, foliage once revealed. */
+const LEAF_GREYS = [theme.grey5, theme.grey6, theme.grey6].map(rgbOf);
+const LEAF_COLOURS = [theme.foliage, theme.foliageLit, theme.foliageLit].map(rgbOf);
+
+/** The tone of a leaf: one of three steps, by its `tone` value. */
+function toneIndex(tone: number): number {
+  return Math.min(2, Math.floor(tone * 3));
+}
+
+/** Paints the leaves as turned oval dots: the grey tone, then the foliage tone over it at the reveal's alpha. */
+function paintLeaves(ctx: CanvasRenderingContext2D, pool: ParticlePool, scale: number, reveal: number): void {
+  for (const leaf of pool.out) {
+    if (!leaf.visible) continue;
+    const x = leaf.x * scale;
+    const y = leaf.y * scale;
+    const length = leaf.size * scale;
+    const width = length * PARTICLE_TUNING.leafWidthShare;
+    const tone = toneIndex(leaf.tone);
+    ctx.globalAlpha = leaf.alpha;
+    ctx.fillStyle = LEAF_GREYS[tone] as string;
+    ctx.beginPath();
+    ctx.ellipse(x, y, length, width, leaf.angle, 0, Math.PI * 2);
+    ctx.fill();
+    if (reveal > 0) {
+      ctx.globalAlpha = leaf.alpha * Math.min(1, reveal);
+      ctx.fillStyle = LEAF_COLOURS[tone] as string;
+      ctx.beginPath();
+      ctx.ellipse(x, y, length, width, leaf.angle, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 /**
  * The particles of one play on `canvas`. The canvas follows its element's size through a ResizeObserver, at the device pixel
  * ratio capped at MAX_PARTICLE_RATIO; `dispose` stops the observer.
@@ -116,6 +155,7 @@ function paintPool(ctx: CanvasRenderingContext2D, pool: ParticlePool, scale: num
 export function createGameParticles(canvas: HTMLCanvasElement, random: () => number = Math.random): GameParticles & { dispose(): void } {
   const fireflies = createPool('fireflies', PARTICLE_CAP.fireflies, random);
   const motes = createPool('motes', PARTICLE_CAP.motes, random);
+  const leaves = createPool('leaves', PARTICLE_CAP.leaves, random);
   const lanternAnchors = anchorsOf(PARTICLE_CAP.fireflies);
   const candleAnchors = anchorsOf(PARTICLE_CAP.motes);
   const colours = { firefly: rgbOf(theme.lanternGlow), fireflyGlow: rgbOf(theme.lanternWarm), mote: rgbOf(theme.bone), moteGlow: rgbOf(theme.lanternGlow) };
@@ -141,6 +181,7 @@ export function createGameParticles(canvas: HTMLCanvasElement, random: () => num
   return {
     fireflies,
     motes,
+    leaves,
     step(input: ParticleFrame): void {
       if (ctx === null) return;
       if (!sized) resize();
@@ -154,11 +195,13 @@ export function createGameParticles(canvas: HTMLCanvasElement, random: () => num
       const active = activeCirclesOf(input.targets);
       stepPool(fireflies, lanternAnchors, fireflyAnchors(input.targets, lanternAnchors), PARTICLE_TUNING.firefliesPerLantern, input.timeMs, active);
       stepPool(motes, candleAnchors, moteAnchors(input, candleAnchors), PARTICLE_TUNING.motesPerCandle, input.timeMs, active);
+      stepLeaves(leaves, input.leaves === true, input.frame.aspect, input.timeMs, active);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       // Play-area units are heights, so one unit is the canvas height in pixels.
       const scale = canvas.height;
       paintPool(ctx, fireflies, scale, colours.firefly, colours.fireflyGlow);
       paintPool(ctx, motes, scale, colours.mote, colours.moteGlow);
+      paintLeaves(ctx, leaves, scale, input.reveal ?? 0);
     },
     dispose(): void {
       observer?.disconnect();
