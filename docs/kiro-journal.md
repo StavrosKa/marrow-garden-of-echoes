@@ -2912,3 +2912,11 @@ pm test exit 0: Test Files  60 passed (60), Tests  1076 passed (1076), Duration 
 
 - Tool: Claude Code (Opus 5.5). No code changed.
 - The owner ran T1 to T6 on `npm run dev` at http://localhost:5173/garden/ (Home; Tab through Home, setup and Pause; Lantern Glade with the mouse; Pause; the camera run with tracking-lost; Reduced motion) and reported: "all good" (2026-12-02). No step failed and no change was asked for.
+
+## 2026-12-02 - art-and-theme 3.1, image motion in world-view
+
+- Tool: Claude Code (Opus 5.5). The owner approved the task 3 plan, the criteria of Req 6, Reduced as in `interaction-invariants.md` (a quarter of the sway and the fog drift, no particles), the change under `packages/world-view`, and fireflies at 1.3 to 2.2 hit radii around lit lanterns (2026-12-02).
+- Step 0: Req 6 of `art-and-theme/requirements.md` now has its criteria 6.1 to 6.8; its introduction said "Reduced motion turns it off", which differed from the invariants, and now follows them. Task 3 is split into 3.1 to 3.5 in `tasks.md`, and `design.md` has section 5b.
+- `world-view/pixi` (additive): `ImageSpec.motion?: { group, pivot }` and `FrameData.imageMotion?` (a rotation in radians and a sideways shift in layer units per group). The Scene Manager keeps the moving sprites of each layer with their laid-out left edge, rebuilt by each layout, and writes their group's value each frame; a group the frame does not name is at rest. `SpriteLike` gains `rotation`, `pivotX` and `pivotY`. The Pixi adapter puts the texture anchor at the pivot (mirrored when flipped) and the position at the same point of the box, so a sprite at rest has the same box as before for any pivot; the target sprites keep the pivot (0, 0) and are laid out as before.
+- Tests: `sceneMotion.test.ts` (the grey and coloured sprites of a group take its rotation, pivot and shift; the next frame replaces the shift and does not add to it; a group not named and a frame without motion are at rest; an image without motion never turns; a redraw for a new aspect keeps the motion). Every existing world-view test is unchanged and passes.
+- Gates: typecheck and lint exit 0; `npm test` 209 files, 2291 tests passed; `npm run test:e2e -- --workers=1`: 33 passed (12.5 min).

@@ -75,4 +75,15 @@ Task 2 dresses every screen as `art-and-motion.md` says in "The interface is par
 
 ## Requirement 6: ambient motion (task 3)
 
-Task 3 adds the core ambient motion of the forest within the motion budget, plus fireflies and dust as particles in a canvas. Pause, a hidden tab and the tracking hold freeze it. Reduced motion turns it off.
+Task 3 adds the core ambient motion of the forest within the motion budget, plus fireflies and dust as particles in a canvas. Pause, a hidden tab and the tracking hold freeze it. Reduced motion keeps a quarter of the sway and the fog drift and has no particles (`interaction-invariants.md`, section 8). The criteria below were written when task 3 started (2026-12-02, approved by the owner).
+
+**User story:** As a player, I want the garden to breathe around me, with leaves that sway, fog that drifts and small lights that float, so that the world feels alive and never covers what I reach for.
+
+1. The foliage groups SHALL turn slowly about their top edge and the grass groups about their bottom edge, each group with its own phase and rate, and the two fog sets SHALL drift slowly sideways, inside the motion budget of `art-and-motion.md` (at most 12 branch and leaf groups, 4 grass groups, 2 fog sets). The grey version and the coloured file of a piece SHALL move together. No moving piece SHALL enter the middle band at its largest swing.
+2. The hall drapes SHALL sway very slowly, at most 4 groups.
+3. The game SHALL draw particles in one 2D canvas over the scene and under the pointer and the rings: at most 16 fireflies, only around lit lanterns, in slow curves, and at most 16 dust and candle motes in the hall, only around lit candles. They SHALL be round dots in palette colours, and no particle SHALL be drawn inside the hit circle of an active target. The particle canvas SHALL allocate nothing per frame and SHALL use a pixel ratio of at most 2.
+4. All ambient motion SHALL run on one animation clock fed by the session clock, so Pause, a hidden tab and the tracking hold freeze it.
+5. Gentle SHALL halve the amplitude and the speed of the motion. Reduced SHALL keep the sway and the fog drift at 0.25 of their amplitude and SHALL draw no particles. A change of the setting SHALL take effect within one frame.
+6. Home SHALL fill its particle canvas with floating dust and fireflies: about one particle per 9000 px² of the window, capped; each with a random radius, speed, opacity and sway phase, the larger ones faster; drifting on a sine and wrapping at the edges; sized by the device pixel ratio (at most 2) and rebuilt on resize; paused while the tab is hidden; and none under `prefers-reduced-motion: reduce`. No library.
+7. The lantern and candle flicker, the targets, the hit circles, the dwell and every other timing SHALL be unchanged.
+8. Falling leaves (at most 8) MAY be added if time allows, under the same rules as 3 to 5.

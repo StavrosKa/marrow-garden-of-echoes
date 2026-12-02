@@ -12,6 +12,7 @@ import { DRAW_UNIT, drawBackdrop, drawCover, drawGlow, drawShapes, drawTarget } 
 import { applyTargets } from './targets';
 import type {
   DebugEntry,
+  FrameData,
   HitCircle,
   SceneLayerSpec,
   SceneManager,
@@ -31,6 +32,15 @@ interface LayerNode {
   /** The image containers of the base and accent groups, only when the layer has images. */
   readonly baseImages: ContainerLike | undefined;
   readonly accentImages: ContainerLike | undefined;
+  /** The sprites of the layer's moving images, with their group and laid-out left edge, rebuilt by each layout. */
+  readonly moving: MovingSprite[];
+}
+
+/** A sprite that takes its group's motion each frame (art-and-theme design 5b). */
+interface MovingSprite {
+  readonly sprite: SpriteLike;
+  readonly group: string;
+  readonly x: number;
 }
 
 /** One target: its container (its position), its Graphics and the values last applied. */
@@ -93,7 +103,7 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
     if (baseImages !== undefined) root.addChild(baseImages);
     root.addChild(accent);
     if (accentImages !== undefined) root.addChild(accentImages);
-    return { spec, root, base, accent, baseImages, accentImages };
+    return { spec, root, base, accent, baseImages, accentImages, moving: [] };
   }
 
   /** The scene graph in table order: a container per layer, the interaction group with its targets, then the cover. */
@@ -206,6 +216,7 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
     if (baseImages === undefined || accentImages === undefined) return;
     baseImages.removeChildren();
     accentImages.removeChildren();
+    node.moving.length = ZERO;
     for (const image of node.spec.images ?? []) {
       const rect = imageRect(image, frame.aspect);
       const sprite = ports.createSprite(image.source);
@@ -214,7 +225,21 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
       sprite.width = rect.x1 - rect.x0;
       sprite.height = rect.y1 - rect.y0;
       sprite.flipX = image.flipX === true;
+      if (image.motion !== undefined) {
+        sprite.pivotX = image.motion.pivot.x;
+        sprite.pivotY = image.motion.pivot.y;
+        node.moving.push({ sprite, group: image.motion.group, x: rect.x0 });
+      }
       (image.accent === true ? accentImages : baseImages).addChild(sprite);
+    }
+  }
+
+  /** Writes each moving sprite's group motion; a group the frame does not name is at rest (Req 6.1, 6.2). */
+  function applyMotion(node: LayerNode, motion: FrameData['imageMotion']): void {
+    for (const moving of node.moving) {
+      const value = motion?.[moving.group];
+      moving.sprite.rotation = value?.rotation ?? ZERO;
+      moving.sprite.x = moving.x + (value?.shift ?? ZERO);
     }
   }
 
@@ -281,6 +306,7 @@ export function createSceneManager(options: SceneManagerOptions, ports: PixiPort
       for (const node of built.layers) {
         node.accent.alpha = data.accentAlpha;
         if (node.accentImages !== undefined) node.accentImages.alpha = data.accentAlpha;
+        applyMotion(node, data.imageMotion);
       }
       built.app.render();
       options.onFrame?.(circles);

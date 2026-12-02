@@ -96,6 +96,9 @@ export class FakeSprite implements SpriteLike {
   alpha = 1;
   visible = true;
   flipX = false;
+  rotation = 0;
+  pivotX = 0;
+  pivotY = 0;
   constructor(readonly source: unknown) {}
 }
 

@@ -79,10 +79,15 @@ function textureOf(source: unknown): Texture {
   return texture;
 }
 
-/** A sprite whose box is set by x, y, width and height. A flip mirrors the texture inside the same box. */
+/**
+ * A sprite whose box is set by x, y, width and height. A flip mirrors the texture inside the same box. The texture's anchor
+ * sits at the pivot (the mirrored point when flipped) and the sprite's position at the same point of the box, so the box is
+ * the same for any pivot, and a rotation turns the sprite about that point (art-and-theme design 5b).
+ */
 class PixiSprite implements SpriteLike {
   private box = { x: 0, y: 0, width: 0, height: 0 };
   private flipped = false;
+  private pivot = { x: 0, y: 0 };
 
   constructor(readonly native: Sprite) {}
 
@@ -90,14 +95,10 @@ class PixiSprite implements SpriteLike {
     const { x, y, width, height } = this.box;
     this.native.width = width;
     this.native.height = height;
-    if (this.flipped) {
-      this.native.scale.x = -Math.abs(this.native.scale.x);
-      this.native.x = x + width;
-    } else {
-      this.native.scale.x = Math.abs(this.native.scale.x);
-      this.native.x = x;
-    }
-    this.native.y = y;
+    this.native.scale.x = this.flipped ? -Math.abs(this.native.scale.x) : Math.abs(this.native.scale.x);
+    this.native.anchor.set(this.flipped ? 1 - this.pivot.x : this.pivot.x, this.pivot.y);
+    this.native.x = x + this.pivot.x * width;
+    this.native.y = y + this.pivot.y * height;
   }
 
   get x(): number {
@@ -134,6 +135,26 @@ class PixiSprite implements SpriteLike {
   set flipX(value: boolean) {
     this.flipped = value;
     this.layout();
+  }
+  get pivotX(): number {
+    return this.pivot.x;
+  }
+  set pivotX(value: number) {
+    this.pivot.x = value;
+    this.layout();
+  }
+  get pivotY(): number {
+    return this.pivot.y;
+  }
+  set pivotY(value: number) {
+    this.pivot.y = value;
+    this.layout();
+  }
+  get rotation(): number {
+    return this.native.rotation;
+  }
+  set rotation(value: number) {
+    this.native.rotation = value;
   }
   get alpha(): number {
     return this.native.alpha;

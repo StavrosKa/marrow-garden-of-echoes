@@ -39,6 +39,11 @@ export interface SpriteLike {
   alpha: number;
   visible: boolean;
   flipX: boolean;
+  /** A turn in radians about the pivot (art-and-theme design 5b). Default 0. */
+  rotation: number;
+  /** The relative point of the box (0 to 1 on each axis) the sprite turns about. It does not move the box. Default (0, 0). */
+  pivotX: number;
+  pivotY: number;
 }
 
 /** A display container. `removeChildren` removes and destroys its direct children. */

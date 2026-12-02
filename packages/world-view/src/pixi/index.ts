@@ -12,6 +12,8 @@ export type {
   FrameData,
   HitCircle,
   ImageFit,
+  ImageMotion,
+  ImageMotionSpec,
   ImageSpec,
   SceneLayerSpec,
   SceneManager,

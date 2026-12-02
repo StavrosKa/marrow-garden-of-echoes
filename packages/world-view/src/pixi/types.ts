@@ -38,6 +38,23 @@ export interface ImageSpec {
   readonly flipX?: boolean;
   /** An accent image is drawn in the accent group, and its alpha is FrameData.accentAlpha, as accent shapes. */
   readonly accent?: boolean;
+  /** When given, the image moves with its group's value in FrameData.imageMotion (art-and-theme design 5b). */
+  readonly motion?: ImageMotionSpec;
+}
+
+/**
+ * How an image moves (art-and-theme Req 6.1, 6.2): the group whose motion it takes, and the relative point of the drawn image
+ * (0 to 1 on each axis) it turns about. Images of one group move together, as the grey and the coloured version of a piece.
+ */
+export interface ImageMotionSpec {
+  readonly group: string;
+  readonly pivot: Vec2;
+}
+
+/** A group's motion in a frame: a turn about the pivot, in radians, and a sideways shift, in layer units (screen heights). */
+export interface ImageMotion {
+  readonly rotation: number;
+  readonly shift: number;
 }
 
 /** A layer as the scene draws it: its table row (LayerDef, with the factor resolved), a fill, shapes and images. */
@@ -95,6 +112,8 @@ export interface FrameData {
   readonly active: ReadonlySet<string>;
   /** Ids of the targets that are drawn. Every active target is shown. */
   readonly shown: ReadonlySet<string>;
+  /** The motion of each image group in this frame. A group that is missing, or a frame without it, is at rest. */
+  readonly imageMotion?: Readonly<Record<string, ImageMotion>>;
 }
 
 /** The hit circle of an active target, in screen units. */
