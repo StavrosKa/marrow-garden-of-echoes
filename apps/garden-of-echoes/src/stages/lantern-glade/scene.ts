@@ -33,10 +33,10 @@ export function lanternSceneTargets(state: GardenState): SceneTarget[] {
 }
 
 /** The lantern image: its longer edge in hit radii, and the point of the image (the middle of its head) at the target centre (design 4.3). */
-export const LANTERN_IMAGE = Object.freeze({ size: 2.6, pin: Object.freeze({ x: 0.5, y: 0.42 }) });
+export const LANTERN_IMAGE = Object.freeze({ size: 1.3, pin: Object.freeze({ x: 0.5, y: 0.42 }) });
 
 /** The glow of a lit lantern: radius in hit radii, rings, and the alpha of each ring (design 4.3). */
-export const LANTERN_GLOW = Object.freeze({ radius: 1.15, rings: 4, alpha: 0.18 });
+export const LANTERN_GLOW = Object.freeze({ radius: 0.575, rings: 4, alpha: 0.18 });
 
 /** A lit lantern's target id and the colour its light is drawn in this frame (0xRRGGBB). */
 export interface LitColour {

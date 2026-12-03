@@ -37,12 +37,10 @@ const RIGHT_BOX = { x0: 0.25, x1: 0.85, y0: 0.2, y1: 0.7 };
 const LEFT_BOX = { x0: 1 - RIGHT_BOX.x1, x1: 1 - RIGHT_BOX.x0, y0: RIGHT_BOX.y0, y1: RIGHT_BOX.y1 };
 
 describe('the slots are symmetric and sit in the central band (commit B)', () => {
-  it('the lantern slots are symmetric about the screen centre, inside the play area, and above the resting band', () => {
+  // The lanterns follow the owner's layout (2026-12-03), so they are not mirror images; the reach tests below check that a
+  // left-hand and a right-hand reach both place all four.
+  it('the lantern slots are inside the play area and above the resting band', () => {
     const screen = screenOf(lanternPoints());
-    const xs = screen.map((s) => s?.x ?? Number.NaN).sort((a, b) => a - b);
-    xs.forEach((x, index) => {
-      expect(x + (xs[xs.length - 1 - index] ?? Number.NaN), 'mirror of a lantern slot about the centre').toBeCloseTo(PLAY_ASPECT, 2);
-    });
     for (const s of screen) {
       expect(s?.x ?? -1).toBeGreaterThan(0);
       expect(s?.x ?? 99).toBeLessThan(PLAY_ASPECT);
@@ -50,11 +48,10 @@ describe('the slots are symmetric and sit in the central band (commit B)', () =>
     }
   });
 
-  it('the whisper spirit slots and path options are symmetric about the centre and above the resting band', () => {
+  // The spirits take random spots from their candidates (owner's request, 2026-12-03), so only the path options are mirrored.
+  it('the whisper path options are symmetric about the centre, and every spirit spot and path option is above the resting band', () => {
     const whisper = loadWhisperGlade(whisperGladeJson);
     const spirits = screenOf(whisper.spiritSlots.map(interactionPoint));
-    const [a, b] = spirits;
-    expect((a?.x ?? 0) + (b?.x ?? 0)).toBeCloseTo(PLAY_ASPECT, 2);
     const paths = screenOf([interactionPoint(whisper.pathSlots.fireflies), interactionPoint(whisper.pathSlots.candles)]);
     const [left, right] = paths;
     expect((left?.x ?? 0) + (right?.x ?? 0)).toBeCloseTo(PLAY_ASPECT, 2);
