@@ -82,6 +82,41 @@ export const SCREEN_COPY = {
   exitFull: 'Exit full screen',
 } as const;
 
+/**
+ * The lines of Home as a landing page (art-and-theme Req 5.9). They are not rows of the Requirement 14 table, so they live
+ * outside GARDEN_COPY; copy.test.ts holds them to the same banned-word and length rules.
+ */
+export const LANDING_COPY = {
+  ticker: {
+    camera: 'A camera game you play with your hands',
+    garden: 'Grow a garden that stays',
+    privacy: 'Video never leaves your device',
+  },
+  tagline: 'A hand-tracking garden for the browser',
+  journey: 'Two levels and a garden of your own',
+  eyebrow: 'Play now, free',
+  headline: 'Light the lanterns with your hands.',
+  pitch: 'Wake the lanterns, follow the whispers, grow flowers.',
+  teaser: 'The Lantern Glade at night, three lanterns waiting',
+  how: {
+    title: 'How to play',
+    raiseTitle: 'Raise a hand',
+    raise: 'Your hand becomes a small light.',
+    holdTitle: 'Hold still to choose',
+    hold: 'Hold your light until the ring fills.',
+    leanTitle: 'Lean to look around',
+    lean: 'The garden moves with your head.',
+    noCamera: 'No camera? Play with the mouse or touch.',
+  },
+  footer: {
+    made: 'Made for Kiroween 2026',
+    source: 'Source on GitHub',
+  },
+} as const;
+
+/** The source of the game, linked from the Home footer. */
+export const SOURCE_URL = 'https://github.com/StavrosKa/marrow-garden-of-echoes';
+
 /** A dotted path to a string of GARDEN_COPY, such as "whisper.select.blueDrop". */
 export type GardenCopyKey = Paths<typeof GARDEN_COPY>;
 

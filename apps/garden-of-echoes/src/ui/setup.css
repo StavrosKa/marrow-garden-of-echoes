@@ -42,22 +42,59 @@
 }
 
 /*
- * Home (art-and-theme Req 5.8): the backdrop fills the screen under the title and one panel. The layers are the owner's sky,
- * hills and far trees (Home.tsx); while a file is missing the backdrop keeps its night2 placeholder colour. A night gradient
- * darkens the bottom, so the panel and its text read on it.
+ * Home (art-and-theme Req 5.8, 5.9): a landing page that scrolls. The ticker strip, then the hero: the backdrop of the owner's
+ * sky, hills and far trees fills the hero only, under the title, two pills, and the panel beside the teaser still. A night
+ * gradient darkens the bottom of the hero into the night page, where "How to play" and the footer sit. While a file is
+ * missing its layer keeps the night2 placeholder colour.
  */
 .garden-home {
   position: relative;
-  display: grid;
-  place-items: center;
-  /* Full bleed: the backdrop covers the body's 8 px margins too. */
+  display: block;
+  /* Full bleed: the page covers the body's 8 px margins too. */
   margin: -8px;
   min-height: 100dvh;
-  padding: 1rem;
-  box-sizing: border-box;
-  overflow: hidden;
+  overflow-x: hidden;
   font-family: var(--marrow-font-ui);
   color: var(--marrow-color-text);
+  background: var(--marrow-color-bg);
+}
+
+/* The ticker: one list written twice in a track that slides by half its width, so the loop has no seam. */
+.garden-home__ticker {
+  position: relative;
+  z-index: 3;
+  overflow: hidden;
+  padding: 0.5rem 0;
+  background: var(--marrow-color-surface-2);
+  border-bottom: 1px solid var(--marrow-color-border);
+}
+.garden-home__ticker-track {
+  display: flex;
+  width: max-content;
+}
+.garden-home__ticker-list {
+  display: flex;
+  gap: 2.5rem;
+  margin: 0;
+  padding: 0 1.25rem;
+  list-style: none;
+  white-space: nowrap;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--marrow-color-focus);
+}
+.garden-home__ticker-list li::after {
+  content: '\2726';
+  margin-left: 2.5rem;
+  color: var(--marrow-color-accent);
+}
+
+.garden-home__hero {
+  position: relative;
+  overflow: hidden;
+  padding: 1.5rem 1rem 4rem;
 }
 .garden-home__backdrop,
 .garden-home__particles {
@@ -76,7 +113,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, rgba(11, 16, 48, 0.05) 0%, rgba(11, 16, 48, 0.35) 45%, rgba(11, 16, 48, 0.85) 80%, rgba(11, 16, 48, 1) 100%);
+  background: linear-gradient(to bottom, rgba(11, 16, 48, 0.05) 0%, rgba(11, 16, 48, 0.3) 40%, rgba(11, 16, 48, 0.8) 72%, rgba(11, 16, 48, 1) 88%);
 }
 .garden-home__layer {
   position: absolute;
@@ -103,15 +140,16 @@
   z-index: 2;
   display: grid;
   justify-items: center;
-  gap: 1.5rem;
-  width: min(100%, 40rem);
+  gap: 1rem;
+  width: min(100%, 72rem);
+  margin: 0 auto;
 }
 /* The game title: large, in the title font, lanternWarm with a thick night outline and a soft drop shadow. */
 .garden-home__title {
   margin: 0;
   font-family: var(--marrow-font-title);
   font-weight: 600;
-  font-size: clamp(2.75rem, 11vw, 6rem);
+  font-size: clamp(2.75rem, 10vw, 7rem);
   line-height: 1.05;
   letter-spacing: 0.04em;
   text-align: center;
@@ -120,18 +158,286 @@
   paint-order: stroke fill;
   text-shadow: 0 0.06em 0.18em rgba(11, 16, 48, 0.85);
 }
-.garden-home__panel {
-  width: 100%;
-  box-sizing: border-box;
-  justify-items: center;
+.garden-home__tagline {
+  margin: 0;
+  padding: 0.5rem 1.5rem;
+  border-radius: 999px;
+  background: var(--marrow-color-text);
+  color: var(--marrow-color-bg);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 4px 0 var(--marrow-color-bg);
+}
+.garden-home__journey {
+  margin: 0;
+  padding: 0.25rem 1rem;
+  border-radius: 999px;
+  background: var(--marrow-color-bg);
+  color: var(--marrow-color-focus);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* On a phone the pills keep 16 px text with less spacing, so each fits on one or two short lines. */
+@media (max-width: 30rem) {
+  .garden-home__tagline,
+  .garden-home__journey {
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+/* The panel beside the teaser; under 880 px the teaser wraps under the panel. */
+.garden-home__stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+.garden-panel.garden-home__panel {
+  display: grid;
+  justify-items: stretch;
+  gap: 1rem;
+  flex: 1 1 20rem;
+  min-width: 0;
+  max-width: 26rem;
+  box-sizing: border-box;
+  padding: 1.5rem;
+}
+.garden-home__eyebrow {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--marrow-color-accent);
+}
+.garden-home__headline {
+  margin: 0;
+  font-family: var(--marrow-font-title);
+  font-weight: 600;
+  font-size: 2.25rem;
+  line-height: 1.05;
+  color: var(--marrow-color-text);
+}
+.garden-home__pitch {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--marrow-color-text-muted);
+}
+.garden-home__why {
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.625rem;
+  background: var(--marrow-color-surface-2);
+  line-height: 1.4;
 }
 .garden-home__panel .garden-actions {
-  justify-content: center;
+  display: grid;
+  justify-items: stretch;
+  gap: 0.75rem;
+}
+.garden-home__panel .garden-button {
+  min-height: 3rem;
+}
+.garden-home__panel .garden-button--primary {
+  min-height: 3.75rem;
+  font-size: 1.25rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 5px 0 rgba(194, 122, 44, 1);
+}
+.garden-home__panel .garden-button--primary:focus-visible {
+  box-shadow: 0 0 0 2px var(--marrow-color-bg);
 }
 .garden-home__panel .garden-how {
-  justify-self: center;
   text-align: center;
+  color: var(--marrow-color-text-muted);
+}
+
+/* The teaser: a 16:9 still of the Lantern Glade, stacked from the owner's files (Req 5.9). */
+.garden-home__teaser {
+  position: relative;
+  flex: 1 1 28rem;
+  min-width: 0;
+  max-width: 40rem;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  overflow: hidden;
+  border: 3px solid var(--marrow-color-bg);
+  border-radius: 1.25rem;
+  background: var(--marrow-color-surface-2);
+  box-shadow: 0 0 0 2px rgba(240, 168, 64, 0.5), 0 1.5rem 3rem rgba(0, 0, 0, 0.5);
+}
+.garden-home__teaser-layer {
+  position: absolute;
+  background-repeat: no-repeat;
+}
+.garden-home__teaser-layer--sky {
+  inset: 0;
+  background-size: cover;
+  background-position: center 70%;
+}
+.garden-home__teaser-layer--trees {
+  inset: 0;
+  background-size: 130% auto;
+  background-position: center 80%;
+}
+.garden-home__teaser-layer--ground {
+  inset: 0;
+  background-size: 100% auto;
+  background-position: center bottom;
+}
+.garden-home__teaser-layer--trunk-left {
+  inset: 0 auto 0 0;
+  width: 30%;
+  background-size: auto 100%;
+  background-position: left bottom;
+}
+.garden-home__teaser-layer--trunk-right {
+  inset: 0 0 0 auto;
+  width: 30%;
+  background-size: auto 100%;
+  background-position: right bottom;
+}
+.garden-home__teaser-layer--lantern-a,
+.garden-home__teaser-layer--lantern-b,
+.garden-home__teaser-layer--lantern-c {
+  width: 13%;
+  aspect-ratio: 1 / 2;
+  background-size: contain;
+  background-position: center bottom;
+}
+.garden-home__teaser-layer--lantern-a {
+  left: 28%;
+  bottom: 22%;
+  filter: drop-shadow(0 0 0.75rem rgba(240, 168, 64, 0.8));
+}
+.garden-home__teaser-layer--lantern-b {
+  left: 46%;
+  bottom: 30%;
+  filter: drop-shadow(0 0 0.75rem rgba(240, 168, 64, 0.8));
+}
+.garden-home__teaser-layer--lantern-c {
+  left: 63%;
+  bottom: 20%;
+}
+.garden-home__teaser-tag {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  padding: 0.375rem 0.875rem;
+  border-radius: 0.5rem;
+  background: var(--marrow-color-text);
+  color: var(--marrow-color-bg);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}
+
+/* How to play: three bone cards, each with the owner's target image over its top edge. */
+.garden-home__how {
+  display: grid;
+  justify-items: center;
+  gap: 4rem;
+  width: min(100% - 2rem, 72rem);
+  margin: 0 auto;
+  padding: 1.5rem 0 4rem;
+}
+.garden-home__how-title {
+  margin: 0;
+  font-family: var(--marrow-font-title);
+  font-weight: 600;
+  font-size: 3rem;
+  color: var(--marrow-color-text);
+}
+.garden-home__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4rem 1.5rem;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: garden-step;
+}
+.garden-home__step {
+  position: relative;
+  flex: 1 1 16rem;
+  max-width: 21rem;
+  box-sizing: border-box;
+  padding: 4rem 1.5rem 1.75rem;
+  border-radius: 1rem;
+  background: var(--marrow-color-text);
+  color: var(--marrow-color-bg);
+  text-align: center;
+  box-shadow: 0 6px 0 var(--marrow-color-surface-2);
+  counter-increment: garden-step;
+}
+.garden-home__step::before {
+  content: counter(garden-step);
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--marrow-color-surface-2);
+}
+.garden-home__step-art {
+  position: absolute;
+  top: -3.25rem;
+  left: 50%;
+  width: 5.75rem;
+  height: 5.75rem;
+  margin-left: -2.875rem;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+  filter: drop-shadow(0 0 0.875rem rgba(240, 168, 64, 0.7));
+}
+.garden-home__step-title {
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
+}
+.garden-home__step-line {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.garden-home__no-camera {
+  margin: -2rem 0 0;
+  font-size: 1rem;
+  text-align: center;
+  color: var(--marrow-color-text-muted);
+}
+
+.garden-home__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+  border-top: 1px solid var(--marrow-color-border);
+  font-size: 1rem;
+  color: var(--marrow-color-text-muted);
+}
+.garden-home__footer a {
+  color: var(--marrow-color-focus);
+}
+.garden-home__footer a:focus-visible {
+  outline: 3px solid var(--marrow-color-focus);
+  outline-offset: 2px;
 }
 
 /* The motion of Home runs only when the system asks for no reduced motion; in Reduced motion everything just appears. */
@@ -142,8 +448,25 @@
   .garden-home__title {
     animation: garden-home-drop-in 900ms ease-out both;
   }
-  .garden-home__panel {
+  .garden-home__panel,
+  .garden-home__teaser {
     animation: garden-home-rise-in 600ms ease-out 150ms both;
+  }
+  .garden-home__ticker-track {
+    animation: garden-home-tick 40s linear infinite;
+  }
+  .garden-home__step-art {
+    animation: garden-home-bob 3s ease-in-out infinite;
+  }
+}
+@keyframes garden-home-tick {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes garden-home-bob {
+  50% {
+    transform: translateY(-8px) rotate(-3deg);
   }
 }
 @keyframes garden-home-breathe {

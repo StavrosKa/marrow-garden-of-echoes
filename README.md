@@ -1,6 +1,6 @@
 # Garden of Echoes
 
-![The Garden of Echoes home screen: a moonlit forest, the title, and the Start and Try without camera buttons](docs/home.png)
+![The Garden of Echoes home screen: a moonlit forest, the title, the Start and Try without camera buttons, and a still of the Lantern Glade](docs/home.png)
 
 Garden of Echoes is a calm, haunting browser game that you play with your hands and head in front of a webcam, or with a mouse. It first measures how far you can reach comfortably, and it places every lantern, spirit and echo inside that range. The garden starts dead and grey, and colour returns as you play. Play it at https://stavroska.github.io/marrow-garden-of-echoes/.
 

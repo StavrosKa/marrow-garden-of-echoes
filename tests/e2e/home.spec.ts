@@ -1,5 +1,6 @@
 // The themed Home in a real browser (art-and-theme Req 5.1, 5.8): the title and both buttons are on screen and inside the window
-// at a phone width and a desktop width, with no page scroll sideways, and no request goes to a font host.
+// at a phone width and a desktop width, with no page scroll sideways, and no request goes to a font host. Home is a page that
+// scrolls (Req 5.9), and at 1280 x 720 the Start button is on screen without scrolling.
 import { expect, test } from '@playwright/test';
 import { copy } from '../../apps/garden-of-echoes/src/copy';
 import { GARDEN_COPY } from '../../apps/garden-of-echoes/src/copy/garden';
@@ -26,6 +27,11 @@ for (const size of [
       if (box === null) continue;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    }
+    if (size.width >= 1280) {
+      const startBox = await start.boundingBox();
+      expect(startBox, 'a bounding box').not.toBeNull();
+      if (startBox !== null) expect(startBox.y + startBox.height).toBeLessThanOrEqual(size.height);
     }
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(sideways).toBeLessThanOrEqual(0);
