@@ -70,7 +70,7 @@ A target container holds its Graphics first (the disc, or the glow), then its sp
 | layer-4 foreground | foliage-1, foliage-2 | width over x -0.1..0.3 and 0.7..1.1, top at y -0.02 (foliage-2 flipped) |
 | layer-4 foreground | grass-1, grass-2 | width over x -0.05..0.3 and 0.7..1.05, bottom at y 1.02 |
 
-The trunks extend past the screen edge by 12% of the width, so the head parallax (factor 0.6) never shows their edge. The lantern slots sit at x 0.31 to 0.69 of the width and y 0.4. The foliage ends above y 0.25, the grass starts below y 0.76 and the trunks end before x 0.11 of the width, so nothing in the foreground covers a slot at the largest hit radius (a test checks this with the delivered sizes).
+The trunks extend past the screen edge by 12% of the width, so the head parallax (factor 0.6) never shows their edge. The lantern slots sit at x 0.35 to 0.66 of the width and y 0.4 to 0.6 (the owner's layout, 2026-12-03), and the spirit spots at x 0.34 to 0.68 and y 0.2 to 0.5. The foliage ends above y 0.25, the grass starts below y 0.76 and the trunks end before x 0.11 of the width, so nothing in the foreground covers a slot at the largest hit radius (a test checks this with the delivered sizes).
 
 Whisper Glade uses the same table, with its own trunks (the mirrored Lantern Glade trunks) and its placeholders for `glade2-ground` and `forest-fartrees-b`.
 
@@ -80,7 +80,7 @@ Whisper Glade uses the same table, with its own trunks (the mirrored Lantern Gla
 
 ### 4.3 The lanterns and the flicker test
 
-A lantern target carries `image` (`lantern-unlit` or `lantern-lit`, size 2.6 hit radii, pinned at the image point (0.5, 0.42), the middle of the lantern's head) and, when lit, `glow` (radius 1.15, 4 rings, alpha 0.18). `lanternColoursOf` and `setTargetColour` keep driving the light colour. Without art the placeholder disc is drawn as before.
+Sizes here are in hit radii. Since 2026-12-03 the lanterns, the spirits and the path options have half the help level's hit radius (garden-level design, "Half-size targets"), so with the same numbers their images are half their former size. A lantern target carries `image` (`lantern-unlit` or `lantern-lit`, size 2.6 hit radii, pinned at the image point (0.5, 0.42), the middle of the lantern's head) and, when lit, `glow` (radius 1.15, 4 rings, alpha 0.18). `lanternColoursOf` and `setTargetColour` keep driving the light colour. Without art the placeholder disc is drawn as before.
 
 The frame e2e looks for target containers as the children of the targets layer whose first child is a Graphics, not whose only child is one. The flicker e2e samples the glow beside the lantern, at 0.8 hit radii to the side of its centre, where the image is transparent. The reading there is the glow over the scene, so the test checks that the pixel is warm (red above blue) and that the change between two readings half a flicker cycle apart is within `2 × 0.15` of the light colour (garden-level Req 17.2).
 

@@ -131,3 +131,10 @@ Rules for every task:
     _Requirements: 1.4, 1.5, 3.5, 16.1, 16.2, 24.4, marrow-input 18.1 to 18.10_
   - [x] 13.4 Head view with camera input (the deferred 11.8). The neutral nose and shoulder width come from the calibration result. Camera mode runs `stepHeadView` on the presence clock, with the same offset path as 11.7. Skip head view gives (0, 0). A moved nose moves the offset in the expected direction.
     _Requirements: marrow-input 9.1 to 9.10, 1.4_
+
+- [x] 14. Owner's layout and half-size targets (2026-12-03, written with Claude Code)
+  - [x] 14.1 Lantern slots follow the owner's sketch inside a one-hand reach and above the resting band; the lantern symmetry check gives way to the two-hand reach tests.
+  - [x] 14.2 The spirits take two random candidate spots at each appearance (seeded generator, `placeRound` with n = 2), keeping the round's snapshot (Req 12.4). Test: `stageDriver.test.ts`, "the spirits take random candidate spots".
+  - [x] 14.3 The lanterns, the spirits and the path options use half the hit radius (`TARGET_RADIUS_SCALE.small`); their images, sized in hit radii, follow. Test: `stageDriver.test.ts`, "half the hit radius".
+  - Verification: typecheck, lint, unit tests and build pass. No e2e run, at the owner's request.
+    _Requirements: 10.1, 10.3, 10.6, 12.1, 12.4, 5.1, 8.1_

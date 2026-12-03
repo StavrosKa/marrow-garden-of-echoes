@@ -205,6 +205,8 @@ Steering references in this document:
 2. A help level change deferred by marrow-input Requirement 19.8 SHALL NOT affect the round in progress.
 3. A test SHALL change both levels in the middle of a round and assert that the round's parameters are unchanged until the next placement.
 
+4. When Whisper Glade moves its spirits to new random spots at a new appearance (design, 2026-12-03), the new placement SHALL keep the round's snapshot, so the hit radius does not change inside the round.
+
 *Note:* marrow-input 19.8 defers the change to the next event. Nothing in its public API stops a consumer from reading the level mid-round. This spec enforces the rule in the app, see the gap section.
 
 ### Requirement 13: Input safety on the play area

@@ -398,10 +398,10 @@ Content holds ids, positions and counts. It never holds text: each line is a key
   "lanterns": 4,
   "notes": ["C4", "D4", "E4", "G4"],
   "slots": [
-    { "x": 0.559, "y": 0.4, "depth": 24, "anchor": 0 },
-    { "x": 0.779, "y": 0.4, "depth": 24, "anchor": 0 },
-    { "x": 0.999, "y": 0.4, "depth": 24, "anchor": 0 },
-    { "x": 1.219, "y": 0.4, "depth": 24, "anchor": 0 }
+    { "x": 0.62, "y": 0.6, "depth": 24, "anchor": 0 },
+    { "x": 1.18, "y": 0.558, "depth": 24, "anchor": 0 },
+    { "x": 0.771, "y": 0.4, "depth": 24, "anchor": 0 },
+    { "x": 1.007, "y": 0.418, "depth": 24, "anchor": 0 }
   ],
   "copy": { "first": "lantern.first", "next": "lantern.next" }
 }
@@ -417,14 +417,22 @@ Content holds ids, positions and counts. It never holds text: each line is a key
     { "select": "blueDrop", "pass": "goldLeaf", "marks": ["select", "select", "pass"] },
     { "select": "goldLeaf", "pass": "blueDrop", "marks": ["select", "pass", "pass"] }
   ],
-  "spiritSlots": [{ "x": 0.739, "y": 0.38, "depth": 24, "anchor": 0 }, { "x": 1.039, "y": 0.38, "depth": 24, "anchor": 0 }],
+  "spiritSlots": [{ "x": 0.6, "y": 0.2, "depth": 24, "anchor": 0 }, "... 16 candidate spots in all, listed below"],
   "pathSlots": { "fireflies": { "x": 0.589, "y": 0.6, "depth": 24, "anchor": 0 }, "candles": { "x": 1.189, "y": 0.6, "depth": 24, "anchor": 0 } }
 }
 ```
 
 Every slot is anchored so that its depth scale is 1 at the travel where its stage activates (journal, task 11 part B).
 
-**Why the slots sit in the central band (commit B).** The lantern slots are symmetric about the screen centre (x = 0.889 and 1.778 - x, with A = 16:9), and the whisper spirit and path slots are too. Their spread is what one wrist can reach: the calibrated transform keeps a reach where the hand is, and a reach about 0.6 of the camera width (the test fixture) serves all four lantern slots, for the right hand and for its mirror, the left hand. A narrower reach serves three of them: that is what the measured fixtures showed before the slots were moved. The spacing (0.22 for lanterns, 0.3 for the spirits and the path options) keeps each pair of distinct points more than 2r + the parallax margin apart. Every point is above the resting band (y + r < 0.75), so Req 10.3 is kept.
+**Why the slots sit in the central band (commit B, revised 2026-12-03).** The slots stay inside what one wrist can reach: the calibrated transform keeps a reach where the hand is, and a reach about 0.6 of the camera width (the test fixture) serves the screen box x 0.6 to 1.2, y up to 0.6, for the right hand and for its mirror, the left hand. A narrower reach serves fewer slots. Every point is above the resting band (y + r < 0.75), so Req 10.3 is kept.
+
+- *Lanterns.* The four lantern slots follow the owner's layout (two near the front, two behind on the path, in lantern order), squeezed into that box so either hand lights all four at once. They are no longer symmetric about the centre; the reach tests in `session/distinctPlacement.test.ts` check both hands instead.
+- *Spirits (random spots).* `spiritSlots` is a list of 16 candidate spots, not one slot per spirit: (0.6, 0.2), (0.7, 0.2), (0.8, 0.2), (0.9, 0.2), (1.0, 0.2), (1.1, 0.2), (1.2, 0.2), (0.6, 0.3), (0.7, 0.3), (0.8, 0.3), (0.9, 0.3), (1.0, 0.3), (1.1, 0.3), (1.2, 0.3), (0.9, 0.4), (0.9, 0.5). They lie in the reach box, outside the side bands where the falling leaves run, and more than 0.3 from both path slots. Each appearance of a spirit (the next presentation, or the same one again after a mistake) shuffles the candidates with the session's seeded generator (`state.rng`) and runs `placeRound` with n = 2, so the spirits take the first two usable spots that lie apart. The same seed gives the same spots. The hit test still finds a spirit by the identity of its point.
+- *Path options.* The two path slots stay symmetric about the centre, spaced 0.6 apart, below the spirit spots.
+
+**Half-size targets (owner's request, 2026-12-03).** The lanterns, the spirits and the path options have half the hit radius of the help level: `placeRound` takes `radiusScale: TARGET_RADIUS_SCALE.small` (0.5) for these three rounds, and the round's snapshot carries the scaled radius, so the placement spacing, the hit test, the flame ring and the drawn image all follow it. With the help radius at 0.09 their hit radius is 0.045 (0.035 to 0.065 over the help range). The image sizes stay in hit radii (art-and-theme design 4.3), so the images are half their former size too. The hall and Bloom targets keep the full radius.
+
+**Help inside a round with moving spirits (Req 12.1).** The spirits are placed again at each appearance, but the round keeps its help levels: the new placement is given the round's snapshot (`PlaceRoundInput.snapshot`), and `placeRound` reads the help levels only when no snapshot is given. The simulator counts a round by its snapshot, so a new spirit placement inside a round is not a new round.
 
 **Distinct points (requirement 10.6, as approved).** A lantern round may reuse a point when fewer than four slots are usable, because the lanterns are shown one at a time. Whisper Glade shows its two spirits and its two path options at distinct points, so a reach that does not serve two distinct points for each goes to the no-usable-slot screen.
 
