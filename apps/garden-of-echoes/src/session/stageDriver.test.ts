@@ -14,6 +14,7 @@ import { ATTENTION_TUNING, type AttentionEvent } from 'marrow/challenges';
 import { TUNING as WORLD_TUNING, targetScreen, type LayerRef, type WorldPoint } from 'world-view';
 import { INTERACTION_LAYER } from '../scene/forestLayers';
 import { placeRound } from '../stages/shared/placeRound';
+import { snapshotRound } from './roundSnapshot';
 import { describe, expect, it } from 'vitest';
 import { loadSegments } from '../journeys/journeys';
 import segmentsJson from '../journeys/segments.json';
@@ -336,6 +337,17 @@ describe('the whisper stage in the session (requirements 5, 8, 12.1, 1.4)', () =
     for (const spots of first) for (const spot of spots.split(' ')) expect(candidates.has(spot), spot).toBe(true);
     expect(new Set(first).size).toBeGreaterThan(1);
     expect(spotsOf(7)).toEqual(first);
+  });
+
+  it('the lanterns, the spirits and the path options have half the hit radius of the help level (owner, 2026-12-03)', () => {
+    const half = (state: GardenState) => snapshotRound(state.help, TUNING).radius / 2;
+    const lantern = lanternInPlay();
+    expect(lantern.placed?.snapshot.radius).toBeCloseTo(half(lantern), 10);
+    const whisper = whisperInPlay();
+    expect(whisper.placed?.snapshot.radius).toBeCloseTo(half(whisper), 10);
+    expect(activeHitAreas(whisper, env.reach.frame)[0]?.radius).toBeCloseTo(half(whisper), 10);
+    const path = playUntil(whisper, (s) => s.stage?.kind === 'whisper' && s.stage.rule.path.phase === 'open');
+    expect(path.placed?.snapshot.radius).toBeCloseTo(half(path), 10);
   });
 
   it('1.4: a completion under a pause reaches no rule, and the path stays closed for the choice', () => {

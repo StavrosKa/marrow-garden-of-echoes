@@ -11,7 +11,7 @@ export interface TargetArtSpec {
 }
 
 /** A spirit: a round body of light, centred on its target. */
-export const SPIRIT_IMAGE: TargetArtSpec = Object.freeze({ size: 1.2, pin: Object.freeze({ x: 0.5, y: 0.5 }) });
+export const SPIRIT_IMAGE: TargetArtSpec = Object.freeze({ size: 2.4, pin: Object.freeze({ x: 0.5, y: 0.5 }) });
 
 /** An echo orb, centred on its target. The swirl (hallDecor) is drawn over it at the same size and centre. */
 export const ECHO_IMAGE: TargetArtSpec = Object.freeze({ size: 2.4, pin: Object.freeze({ x: 0.5, y: 0.5 }) });

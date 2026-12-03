@@ -51,7 +51,15 @@ export interface PlaceRoundInput {
    * each appearance) keeps the round's help levels (Req 12.1). Without it the help levels are read now.
    */
   readonly snapshot?: RoundSnapshot;
+  /**
+   * A factor on the round's hit radius, read with the help levels (default 1). The lanterns, the spirits and the path
+   * options use TARGET_RADIUS_SCALE.small (owner's request, 2026-12-03). Ignored when `snapshot` is given: it is scaled already.
+   */
+  readonly radiusScale?: number;
 }
+
+/** The hit radius factors of the targets. */
+export const TARGET_RADIUS_SCALE = Object.freeze({ normal: 1, small: 0.5 });
 
 /** The grids of the active wrists only. A wrist with no grid stays absent. */
 function activeGrids(grids: WristGrids, active: readonly WristId[]): WristGrids {
@@ -63,13 +71,18 @@ function activeGrids(grids: WristGrids, active: readonly WristId[]): WristGrids 
   return kept;
 }
 
+/** A snapshot whose radius is multiplied by `scale`; the levels are kept. */
+function scaledSnapshot(snapshot: RoundSnapshot, scale: number): RoundSnapshot {
+  return scale === 1 ? snapshot : { ...snapshot, radius: snapshot.radius * scale };
+}
+
 /** Places the targets of one round (Req 10, 12). Projects at head (0, 0) so the margin m covers every head offset. */
 export function placeRound(input: PlaceRoundInput): PlacedRound {
   const { worldSlots, n, help, grids, activeWrists, mapping, view, frame, layer, bandY, core } = input;
   if (layer.factor !== TUNING.interactionFactor) {
     throw new Error('placeRound: the layer is not the interaction layer (its factor must be interactionFactor)');
   }
-  const snapshot = input.snapshot ?? snapshotRound(help, core);
+  const snapshot = input.snapshot ?? scaledSnapshot(snapshotRound(help, core), input.radiusScale ?? TARGET_RADIUS_SCALE.normal);
   // The radius that targetScreen gives a target of this layer: the radius times the layer's depth scale.
   const r = snapshot.radius * depthScale(layer, view.travel);
   const m = parallaxMargin(frame.sceneScale, frame.aspect);

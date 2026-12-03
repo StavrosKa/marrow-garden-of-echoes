@@ -28,7 +28,7 @@ import { screenToWorld, targetScreen, TUNING as WORLD_TUNING, type LayerRef, typ
 import { INTERACTION_LAYER } from '../scene/forestLayers';
 import { LANTERN_COUNT, type LanternGladeContent } from '../stages/lantern-glade/content';
 import { activeLanternIds, createLanternGlade, lineKey as lanternLineKey, stepLanternGlade, targetIdOf, type LanternState } from '../stages/lantern-glade/rules';
-import { placeRound, type PlaceRoundInput, type PlacedRound } from '../stages/shared/placeRound';
+import { placeRound, TARGET_RADIUS_SCALE, type PlaceRoundInput, type PlacedRound } from '../stages/shared/placeRound';
 import type { SlotSpec } from '../stages/shared/slots';
 import type { BloomContent, BloomCopy } from '../stages/bloom/content';
 import { BLOOM_TUNING } from '../stages/bloom/tuning';
@@ -459,6 +459,7 @@ function placeOn(
   n: number,
   layer: LayerRef = FOREST_INTERACTION,
   snapshot?: PlacedRound['snapshot'],
+  radiusScale: number = TARGET_RADIUS_SCALE.normal,
 ): PlacedRound {
   return placeRound({
     worldSlots: points,
@@ -472,6 +473,7 @@ function placeOn(
     layer,
     bandY: ATTENTION_TUNING.restingBandY,
     core: TUNING,
+    radiusScale,
     ...(snapshot === undefined ? {} : { snapshot }),
   });
 }
@@ -506,7 +508,7 @@ function placeSpirits(
 ): { targets: WhisperTarget[]; placed: PlacedRound; rng: Rng } | null {
   const spots = shuffle(env.content.whisper.spiritSlots.map(interactionPoint), state.rng);
   const spirits = spiritTargetsOf(targets);
-  const placed = placeOn(env, state, spots.items, spirits.length, FOREST_INTERACTION, snapshot);
+  const placed = placeOn(env, state, spots.items, spirits.length, FOREST_INTERACTION, snapshot, TARGET_RADIUS_SCALE.small);
   if (placed.kind !== 'simultaneous') return null;
   const moved = targets.map((target) => {
     const index = spirits.indexOf(target);
@@ -534,7 +536,15 @@ function pathTargetsOf(targets: readonly WhisperTarget[]): WhisperTarget[] {
 function activate(env: GardenEnv, state: GardenState, id: StageId, frame: GardenFrame, effects: GardenEffect[]): GardenState {
   const round = state.rounds + 1;
   if (id === 'lantern-glade') {
-    const placed = placeOn(env, state, env.content.lantern.slots.map(interactionPoint), LANTERN_COUNT);
+    const placed = placeOn(
+      env,
+      state,
+      env.content.lantern.slots.map(interactionPoint),
+      LANTERN_COUNT,
+      FOREST_INTERACTION,
+      undefined,
+      TARGET_RADIUS_SCALE.small,
+    );
     if (placed.kind === 'none') {
       effects.push({ kind: 'noSlot' });
       return { ...state, stage: null, placed: null, rounds: round };
@@ -712,7 +722,7 @@ function openDoor(
 function placePath(env: GardenEnv, state: GardenState, effects: GardenEffect[]): GardenState {
   if (state.stage === null || state.stage.kind !== 'whisper') return state;
   const paths = pathTargetsOf(state.stage.targets).map((target) => target.point);
-  const placed = placeOn(env, state, paths, paths.length);
+  const placed = placeOn(env, state, paths, paths.length, FOREST_INTERACTION, undefined, TARGET_RADIUS_SCALE.small);
   const rounds = state.rounds + 1;
   // The two path options are shown together, so they need two distinct points (Req 8.1, garden-level 10.6 as approved).
   if (placed.kind !== 'simultaneous') {
