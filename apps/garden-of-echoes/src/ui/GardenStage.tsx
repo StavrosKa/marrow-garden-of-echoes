@@ -621,8 +621,12 @@ export function GardenStage(props: GardenStageProps): ReactElement {
     const idleSession = createGarden(segments).session;
 
     // The scene is built for one backdrop. A switch of backdrop (Req 2.4) disposes it and builds the next one, because the
-    // Scene Manager takes its layers once. A build that finishes after the backdrop has moved on is disposed.
+    // Scene Manager takes its layers once. Only the latest build is kept: one that finishes after a newer build has started
+    // is disposed, so two scenes never draw at once (two switches in a row, as at the hall door, raced before).
+    let latestBuild = 0;
     const buildScene = (backdrop: Backdrop): void => {
+      latestBuild += 1;
+      const build = latestBuild;
       // The scene waits for the art for at most ART_TUNING.artWaitMs, so a slow file never holds the stage (art-and-theme Req 3.3).
       void Promise.all([import('world-view/pixi'), artReady()]).then(async ([pixi]) => {
         if (!alive) return;
@@ -653,13 +657,8 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           },
         });
         await scene.start();
-        if (!alive) {
+        if (!alive || build !== latestBuild) {
           scene.dispose();
-          return;
-        }
-        if (backdrop !== wanted) {
-          scene.dispose();
-          buildScene(wanted);
           return;
         }
         sceneRef.current = scene;
@@ -770,6 +769,9 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         required={required === null ? null : textOf(required)}
         quiet={quietRef.current.shown ? textOf('hint.light') : null}
       />
+      </div>
+      {/* Every button of the stage sits in one row in the top-left corner, under the input label (owner's request, 2026-12-03). */}
+      <div className="garden-toolbar">
       {inRound ? (
         <div className="garden-help">
           {offerRef.current ? <p className="garden-help__offer">{textOf('help.offer')}</p> : null}
@@ -778,7 +780,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
           </button>
         </div>
       ) : null}
-      {/* One row of buttons under the line. In Bloom it is always there, with Stop in its place, so the play area never moves
+      {/* The keyboard buttons follow in the same row. In Bloom they are always there, with Stop in its place, so nothing moves
           when drawing starts (bloom-garden Req 2.7, 10.1). */}
       {(props.camera || keyTargets.length === 0) && bloomRule === null ? null : (
         <div className="garden-keys" role="group" aria-label={textOf(bloomRule !== null ? 'bloom.keys' : 'hall.keys')}>

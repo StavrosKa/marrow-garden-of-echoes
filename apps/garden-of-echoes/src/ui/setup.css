@@ -637,8 +637,60 @@
   align-items: center;
   pointer-events: none;
 }
-.garden-hud button {
+.garden-hud button,
+.garden-toolbar button {
   pointer-events: auto;
+}
+/* Every button of the stage, in one row on the left, under the input label and below the title and instruction rows, so it
+   never covers the centred line (owner's request, 2026-12-03). The row never wraps; on a narrow window it scrolls sideways. */
+.garden-toolbar {
+  position: absolute;
+  top: 6rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.25rem 0;
+  pointer-events: none;
+  scrollbar-width: none;
+}
+.garden-toolbar > .garden-help,
+.garden-toolbar > .garden-keys {
+  flex: none;
+  flex-wrap: nowrap;
+  padding: 0;
+  gap: 0.5rem;
+}
+/* The buttons of the row: rounded glass at 80% opacity, so the scene's colour shows through, with a soft lantern edge. */
+.garden-toolbar .garden-button {
+  min-height: 2.75rem;
+  padding: 0.4rem 1.1rem;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--marrow-color-text);
+  background: color-mix(in srgb, var(--marrow-color-surface-2) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--marrow-color-accent) 55%, transparent);
+  border-radius: 999px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  backdrop-filter: blur(6px);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+.garden-toolbar .garden-button:hover:not([aria-disabled='true']) {
+  background: color-mix(in srgb, var(--marrow-color-surface-2) 90%, var(--marrow-color-accent));
+  border-color: var(--marrow-color-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .garden-toolbar .garden-button:hover:not([aria-disabled='true']) {
+    transform: translateY(-1px);
+  }
+}
+.garden-toolbar .garden-help__offer {
+  white-space: nowrap;
 }
 .garden-stage > .garden-label {
   position: absolute;
@@ -651,7 +703,7 @@
 }
 .garden-hud .garden-title,
 .garden-hud .garden-instruction,
-.garden-hud .garden-help,
+.garden-toolbar .garden-help,
 .garden-stage > .garden-label {
   text-shadow: 0 0 6px rgb(0 0 0 / 85%), 0 1px 2px rgb(0 0 0 / 90%);
 }

@@ -16,6 +16,17 @@ function rulesFor(selector: string): string {
 }
 
 describe('setup stylesheet (requirements 24.1, 24.3)', () => {
+  it('the stage buttons sit in one row on the left, never wrapped, in glass at 80% opacity (owner, 2026-12-03)', () => {
+    const row = rulesFor('.garden-toolbar');
+    expect(row).toMatch(/left:\s*0\.75rem/);
+    expect(row).toMatch(/flex-wrap:\s*nowrap/);
+    expect(rulesFor('.garden-toolbar > .garden-keys')).toMatch(/flex-wrap:\s*nowrap/);
+    const button = rulesFor('.garden-toolbar .garden-button');
+    expect(button).toMatch(/background:\s*color-mix\(in srgb, var\(--marrow-color-surface-2\) 80%, transparent\)/);
+    expect(button).toMatch(/white-space:\s*nowrap/);
+    expect(button).toMatch(/min-height:\s*2\.75rem/);
+  });
+
   it('24.1, 5.4: every button class shows the focus ring: 3 px of the focus colour outside a 2 px night gap', () => {
     for (const selector of ['.garden-button:focus-visible', '.garden-theme .marrow-button:focus-visible']) {
       const rule = rulesFor(selector);
