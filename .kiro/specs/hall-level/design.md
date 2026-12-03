@@ -286,6 +286,8 @@ Both are pure functions of the session.
 - `entranceDoorView`: closed in `AT_DOOR`; during the `doorHall` travel the leaf follows the travel's eased progress; open after arrival.
 - `backDoorView`: closed with a cool glow in the doorway until the hall stage is in `done` (Req 3.3). In `CELEBRATING` after `whisper-hall`, `leaf` rises with `1 - timerMs / rewardToTravelMs`, eased, and `glow` rises with it. In `TRAVELLING` on `doorGarden` it is 1. Req 10.1: no selection is involved.
 - In Reduced motion the leaf is closed until the reward starts and then open at once, and only `glow` rises over the same time, so the doorway brightens without leaf movement (Req 2.3, 10.3). The cross-fade itself belongs to the travel engine.
+- The door in front of the hall (`ENTRANCE_BOX` in `ui/hallDecor.ts`) is half its first size around the same centre: 9% of the width and 35% of the height, from (45.5%, 35.5%) (owner's request, 2026-12-03).
+- From `AT_DOOR` until the hall, the backdrop is `door`: the Whisper Glade bands without layer 3 (the ground with its path, and the stones and mushrooms), so only the door and the background are left (owner's request, 2026-12-03). `backdropOf` latches it like the others.
 
 ### 2.8 Audio and sprite slots
 
