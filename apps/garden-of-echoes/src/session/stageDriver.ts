@@ -459,7 +459,8 @@ function placeOn(
   n: number,
   layer: LayerRef = FOREST_INTERACTION,
   snapshot?: PlacedRound['snapshot'],
-  radiusScale: number = TARGET_RADIUS_SCALE.normal,
+  // Every target of the game has half the help level's hit radius (owner's request, 2026-12-03).
+  radiusScale: number = TARGET_RADIUS_SCALE.small,
 ): PlacedRound {
   return placeRound({
     worldSlots: points,
@@ -508,7 +509,7 @@ function placeSpirits(
 ): { targets: WhisperTarget[]; placed: PlacedRound; rng: Rng } | null {
   const spots = shuffle(env.content.whisper.spiritSlots.map(interactionPoint), state.rng);
   const spirits = spiritTargetsOf(targets);
-  const placed = placeOn(env, state, spots.items, spirits.length, FOREST_INTERACTION, snapshot, TARGET_RADIUS_SCALE.small);
+  const placed = placeOn(env, state, spots.items, spirits.length, FOREST_INTERACTION, snapshot);
   if (placed.kind !== 'simultaneous') return null;
   const moved = targets.map((target) => {
     const index = spirits.indexOf(target);
@@ -536,15 +537,7 @@ function pathTargetsOf(targets: readonly WhisperTarget[]): WhisperTarget[] {
 function activate(env: GardenEnv, state: GardenState, id: StageId, frame: GardenFrame, effects: GardenEffect[]): GardenState {
   const round = state.rounds + 1;
   if (id === 'lantern-glade') {
-    const placed = placeOn(
-      env,
-      state,
-      env.content.lantern.slots.map(interactionPoint),
-      LANTERN_COUNT,
-      FOREST_INTERACTION,
-      undefined,
-      TARGET_RADIUS_SCALE.small,
-    );
+    const placed = placeOn(env, state, env.content.lantern.slots.map(interactionPoint), LANTERN_COUNT);
     if (placed.kind === 'none') {
       effects.push({ kind: 'noSlot' });
       return { ...state, stage: null, placed: null, rounds: round };
@@ -722,7 +715,7 @@ function openDoor(
 function placePath(env: GardenEnv, state: GardenState, effects: GardenEffect[]): GardenState {
   if (state.stage === null || state.stage.kind !== 'whisper') return state;
   const paths = pathTargetsOf(state.stage.targets).map((target) => target.point);
-  const placed = placeOn(env, state, paths, paths.length, FOREST_INTERACTION, undefined, TARGET_RADIUS_SCALE.small);
+  const placed = placeOn(env, state, paths, paths.length);
   const rounds = state.rounds + 1;
   // The two path options are shown together, so they need two distinct points (Req 8.1, garden-level 10.6 as approved).
   if (placed.kind !== 'simultaneous') {

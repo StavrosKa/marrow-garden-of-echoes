@@ -79,8 +79,11 @@ interface DoorBox {
   readonly height: number;
 }
 
-/** The door in front of the hall fills the middle of the screen; the back door stands on the far wall, behind the targets. */
-const ENTRANCE_BOX: DoorBox = { left: 41, top: 18, width: 18, height: 70 };
+/**
+ * The door in front of the hall stands in the middle of the screen, at half its first size around the same centre (owner's
+ * request, 2026-12-03); the back door stands on the far wall, behind the targets.
+ */
+const ENTRANCE_BOX: DoorBox = { left: 45.5, top: 35.5, width: 9, height: 35 };
 const BACK_BOX: DoorBox = { left: 45, top: 40, width: 10, height: 44 };
 
 /** The art files of each door, and the opening of its leaf in the file (0 to 1 on each axis, measured on the delivered files). */

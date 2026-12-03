@@ -155,9 +155,9 @@ describe('Bloom on the stage screen', () => {
       runFrame();
       runFrame();
       expect(document.querySelector('[data-testid="plant"]')?.getAttribute('data-points')).toBe('0.2,0.3 0.7,0.6');
-      // The hit circle of a control at scale 1 is the hit radius of the help level (0.09 of the height): 2r of 100%.
+      // The hit circle of a control at scale 1 is half the hit radius of the help level (0.045 of the height; owner, 2026-12-03): 2r of 100%.
       const draw = document.querySelector<HTMLElement>('[data-target="bloom:draw"]');
-      expect(Number.parseFloat(draw?.style.height ?? '0')).toBeCloseTo(TUNING.hitRadius * 2 * 100, 3);
+      expect(Number.parseFloat(draw?.style.height ?? '0')).toBeCloseTo(TUNING.hitRadius * 0.5 * 2 * 100, 3);
     } finally {
       localStorage.removeItem(GARDEN_KEY);
     }

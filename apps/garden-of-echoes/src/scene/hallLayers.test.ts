@@ -103,12 +103,13 @@ describe('the hall backdrop (sceneSetup.ts, hall-level requirements 2.3, 10.3)',
     return trace;
   }
 
-  it('2.3: the forest is the backdrop at the door and while the door opens, and the hall from the arrival inside (Full and Gentle)', () => {
+  // The trace starts in front of the door (startAt), so the forest without its path is the backdrop from its first frame.
+  it('2.3: the forest without its path is the backdrop at the door and while the door opens, and the hall from the arrival inside (Full and Gentle)', () => {
     for (const motion of ['full', 'gentle'] as const) {
       const trace = route(motion);
       const arrival = trace.findIndex((entry) => entry.stage === 'whisper-hall');
       expect(arrival).toBeGreaterThan(0);
-      expect(trace.slice(0, arrival).every((entry) => entry.backdrop === 'whisper')).toBe(true);
+      expect(trace.slice(0, arrival).every((entry) => entry.backdrop === 'door')).toBe(true);
       expect(trace[arrival]?.backdrop).toBe('hall');
     }
   });
@@ -132,7 +133,7 @@ describe('the hall backdrop (sceneSetup.ts, hall-level requirements 2.3, 10.3)',
     const out = trace.findIndex((entry, index) => index > into && entry.backdrop === 'bloom');
     expect(out).toBeGreaterThan(into);
     expect(trace[out]?.cover).toBeGreaterThanOrEqual(1);
-    expect(trace.slice(0, into).every((entry) => entry.backdrop === 'whisper')).toBe(true);
+    expect(trace.slice(0, into).every((entry) => entry.backdrop === 'door')).toBe(true);
     expect(trace.slice(into, out).every((entry) => entry.backdrop === 'hall')).toBe(true);
     expect(trace.slice(out).every((entry) => entry.backdrop === 'bloom')).toBe(true);
   });
@@ -143,5 +144,17 @@ describe('the hall backdrop (sceneSetup.ts, hall-level requirements 2.3, 10.3)',
     expect(backdropOf(state, 'full', 'whisper')).toBe('whisper');
     state = stepSession(createSession(segments), { kind: 'startAt', stage: 'lantern-glade' }, input).state;
     expect(backdropOf(state, 'full', 'lantern')).toBe('lantern');
+  });
+
+  it('in front of the hall door the forest has no path (owner, 2026-12-03): the door backdrop is the whisper one without its ground', () => {
+    const input = { dtMs: TUNING.maxClockStepMs, motion: 'full' as const, suspension: quiet };
+    const atDoor = stepSession(createSession(segments), { kind: 'startAt', stage: 'whisper-hall' }, input).state;
+    expect(atDoor.phase).toBe('AT_DOOR');
+    expect(backdropOf(atDoor, 'full', 'whisper')).toBe('door');
+    const whisper = bandsOf('whisper');
+    const door = bandsOf('door');
+    expect(whisper['layer-3']?.some((band) => band.name === 'glade2-ground')).toBe(true);
+    expect(door['layer-3'] ?? []).toEqual([]);
+    for (const layer of Object.keys(whisper).filter((id) => id !== 'layer-3')) expect(door[layer]).toBe(whisper[layer]);
   });
 });

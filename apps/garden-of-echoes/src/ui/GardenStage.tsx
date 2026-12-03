@@ -602,7 +602,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
         timeMs: ambient.timeMs,
         motion: frameInput.motion,
         // Leaves fall in the two glades only (Req 6.8), grey until the reveal colours them.
-        leaves: wanted === 'lantern' || wanted === 'whisper',
+        leaves: wanted === 'lantern' || wanted === 'whisper' || wanted === 'door',
         reveal,
       });
       if (play !== null) {

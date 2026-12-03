@@ -52,8 +52,8 @@ export interface PlaceRoundInput {
    */
   readonly snapshot?: RoundSnapshot;
   /**
-   * A factor on the round's hit radius, read with the help levels (default 1). The lanterns, the spirits and the path
-   * options use TARGET_RADIUS_SCALE.small (owner's request, 2026-12-03). Ignored when `snapshot` is given: it is scaled already.
+   * A factor on the round's hit radius, read with the help levels (default 1). Every round of the game uses
+   * TARGET_RADIUS_SCALE.small (owner's request, 2026-12-03). Ignored when `snapshot` is given: it is scaled already.
    */
   readonly radiusScale?: number;
 }

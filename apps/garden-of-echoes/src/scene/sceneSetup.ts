@@ -85,10 +85,10 @@ export const TARGET_VISUAL_RATIO = 0.5;
 export const COVER_TOKEN: ThemeToken = 'grey0';
 
 /**
- * The backdrop of the scene: the Lantern Glade forest, the Whisper Glade (Req 2.4), or the inside of the hall (hall-level Req 3).
- * Each has its own layers.
+ * The backdrop of the scene: the Lantern Glade forest, the Whisper Glade (Req 2.4), the Whisper Glade without its ground in
+ * front of the hall door, or the inside of the hall (hall-level Req 3). Each has its own layers.
  */
-export type Backdrop = 'lantern' | 'whisper' | 'hall' | 'bloom';
+export type Backdrop = 'lantern' | 'whisper' | 'door' | 'hall' | 'bloom';
 
 /** The indexes of journey A and of the two doors in the route, the travels the backdrop switches belong to. */
 const JOURNEY_A_STEP = ROUTE.findIndex((step) => step.kind === 'travel' && step.journey === 'journeyA');
@@ -109,6 +109,9 @@ export function backdropOf(session: SessionState, motion: MotionLevel, current: 
   if (current === 'bloom' || session.stage === 'bloom') return 'bloom';
   if (current === 'hall') return motion === 'reduced' && covered(DOOR_GARDEN_STEP) ? 'bloom' : 'hall';
   if (session.stage === 'whisper-hall' || (motion === 'reduced' && covered(DOOR_HALL_STEP))) return 'hall';
+  // In front of the hall door the path is taken away, so only the door and the background are left (owner's request,
+  // 2026-12-03). It stays so through the door travel, until the hall.
+  if (current === 'door' || session.phase === 'AT_DOOR') return 'door';
   if (current === 'whisper') return 'whisper';
   if (session.stage === 'whisper-glade') return 'whisper';
   if (session.done.includes('whisper-glade')) return 'whisper';
@@ -254,10 +257,14 @@ const WHISPER_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
   ],
 };
 
+/** The Whisper Glade in front of the hall door: the same bands without the ground and its props, so no path is left. */
+const DOOR_BANDS: Readonly<Record<string, readonly LayerBand[]>> = { ...WHISPER_BANDS, 'layer-3': [] };
+
 /** The layer table and the bands of each backdrop. */
 const SCENES: Readonly<Record<Backdrop, { readonly table: readonly LayerTableEntry[]; readonly bands: Readonly<Record<string, readonly LayerBand[]>> }>> = {
   lantern: { table: FOREST_LAYERS, bands: FOREST_BANDS },
   whisper: { table: WHISPER_LAYERS, bands: WHISPER_BANDS },
+  door: { table: WHISPER_LAYERS, bands: DOOR_BANDS },
   hall: { table: HALL_LAYERS, bands: HALL_BANDS },
   bloom: { table: BLOOM_LAYERS, bands: BLOOM_BANDS },
 };
