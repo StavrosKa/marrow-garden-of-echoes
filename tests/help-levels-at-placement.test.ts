@@ -80,7 +80,8 @@ describe('help levels are read only at placement', () => {
         levelReads(file, fs.readFileSync(file, 'utf8')).map((read) => `${rel(file)}:${read.line}: ${read.name}`),
       );
     expect(offending).toEqual([]);
-  });
+    // It parses every source file of the app, so it needs more than the default 5 s when the whole suite runs in parallel.
+  }, 30_000);
 
   it('the scan reaches roundSnapshot.ts and finds its read of both levels', () => {
     const snapshot = path.join(appSrc, 'session', 'roundSnapshot.ts');
