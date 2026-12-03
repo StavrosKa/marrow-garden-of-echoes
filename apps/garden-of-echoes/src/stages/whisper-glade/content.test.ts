@@ -229,10 +229,10 @@ describe('whisper-glade target separation (the spirits and the path options do n
     const paths = [loaded.pathSlots.fireflies, loaded.pathSlots.candles].map(pointOf);
     for (const travel of travels) {
       const view = { travel, head: { x: 0, y: 0 } };
-      const place = (slots: WorldPoint[]) =>
+      const place = (slots: WorldPoint[], n = slots.length) =>
         placeRound({
           worldSlots: slots,
-          n: slots.length,
+          n,
           help: createHelp(TUNING),
           grids: reach.grids,
           activeWrists: SIMULATED_WRISTS,
@@ -243,12 +243,13 @@ describe('whisper-glade target separation (the spirits and the path options do n
           bandY: ATTENTION_TUNING.restingBandY,
           core: TUNING,
         });
-      const spiritRound = place(spirits);
+      // The spirits take two of their candidate spots at random (owner's request, 2026-12-03), so every spot is checked.
+      const spiritRound = place(spirits, 2);
       const pathRound = place(paths);
       expect(spiritRound.kind, `spirits at travel ${travel}`).toBe('simultaneous');
       expect(pathRound.kind, `paths at travel ${travel}`).toBe('simultaneous');
       const screen = (point: WorldPoint, radius: number) => targetScreen(point, radius, view, frame, WORLD_TUNING);
-      const spiritScreens = spiritRound.points.map((point) => screen(point, spiritRound.snapshot.radius));
+      const spiritScreens = spirits.map((point) => screen(point, spiritRound.snapshot.radius));
       const pathScreens = pathRound.points.map((point) => screen(point, pathRound.snapshot.radius));
       for (const s of spiritScreens) {
         for (const p of pathScreens) {

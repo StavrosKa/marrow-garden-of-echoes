@@ -10,8 +10,22 @@
     { "select": "goldLeaf", "pass": "blueDrop", "marks": ["select", "pass", "pass"] }
   ],
   "spiritSlots": [
-    { "x": 0.739, "y": 0.38, "depth": 24, "anchor": 0 },
-    { "x": 1.039, "y": 0.38, "depth": 24, "anchor": 0 }
+    { "x": 0.6, "y": 0.2, "depth": 24, "anchor": 0 },
+    { "x": 0.7, "y": 0.2, "depth": 24, "anchor": 0 },
+    { "x": 0.8, "y": 0.2, "depth": 24, "anchor": 0 },
+    { "x": 0.9, "y": 0.2, "depth": 24, "anchor": 0 },
+    { "x": 1.0, "y": 0.2, "depth": 24, "anchor": 0 },
+    { "x": 1.1, "y": 0.2, "depth": 24, "anchor": 0 },
+    { "x": 1.2, "y": 0.2, "depth": 24, "anchor": 0 },
+    { "x": 0.6, "y": 0.3, "depth": 24, "anchor": 0 },
+    { "x": 0.7, "y": 0.3, "depth": 24, "anchor": 0 },
+    { "x": 0.8, "y": 0.3, "depth": 24, "anchor": 0 },
+    { "x": 0.9, "y": 0.3, "depth": 24, "anchor": 0 },
+    { "x": 1.0, "y": 0.3, "depth": 24, "anchor": 0 },
+    { "x": 1.1, "y": 0.3, "depth": 24, "anchor": 0 },
+    { "x": 1.2, "y": 0.3, "depth": 24, "anchor": 0 },
+    { "x": 0.9, "y": 0.4, "depth": 24, "anchor": 0 },
+    { "x": 0.9, "y": 0.5, "depth": 24, "anchor": 0 }
   ],
   "pathSlots": {
     "fireflies": { "x": 0.589, "y": 0.6, "depth": 24, "anchor": 0 },

@@ -46,6 +46,11 @@ export interface PlaceRoundInput {
   readonly layer: LayerRef;
   readonly bandY: number;
   readonly core: Tuning;
+  /**
+   * The snapshot of the round, when the round already has one: a placement made again inside a round (the spirits move at
+   * each appearance) keeps the round's help levels (Req 12.1). Without it the help levels are read now.
+   */
+  readonly snapshot?: RoundSnapshot;
 }
 
 /** The grids of the active wrists only. A wrist with no grid stays absent. */
@@ -64,7 +69,7 @@ export function placeRound(input: PlaceRoundInput): PlacedRound {
   if (layer.factor !== TUNING.interactionFactor) {
     throw new Error('placeRound: the layer is not the interaction layer (its factor must be interactionFactor)');
   }
-  const snapshot = snapshotRound(help, core);
+  const snapshot = input.snapshot ?? snapshotRound(help, core);
   // The radius that targetScreen gives a target of this layer: the radius times the layer's depth scale.
   const r = snapshot.radius * depthScale(layer, view.travel);
   const m = parallaxMargin(frame.sceneScale, frame.aspect);

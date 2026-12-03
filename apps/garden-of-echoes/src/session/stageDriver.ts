@@ -23,7 +23,7 @@ import {
   type Tuning,
   type Vec2,
 } from 'marrow/core';
-import { ATTENTION_TUNING, nextUnit, seedRng, type AttentionEvent, type Rng } from 'marrow/challenges';
+import { ATTENTION_TUNING, nextUnit, seedRng, shuffle, type AttentionEvent, type Rng } from 'marrow/challenges';
 import { screenToWorld, targetScreen, TUNING as WORLD_TUNING, type LayerRef, type ProjectionFrame, type View, type WorldPoint } from 'world-view';
 import { INTERACTION_LAYER } from '../scene/forestLayers';
 import { LANTERN_COUNT, type LanternGladeContent } from '../stages/lantern-glade/content';
@@ -458,6 +458,7 @@ function placeOn(
   points: readonly WorldPoint[],
   n: number,
   layer: LayerRef = FOREST_INTERACTION,
+  snapshot?: PlacedRound['snapshot'],
 ): PlacedRound {
   return placeRound({
     worldSlots: points,
@@ -471,10 +472,14 @@ function placeOn(
     layer,
     bandY: ATTENTION_TUNING.restingBandY,
     core: TUNING,
+    ...(snapshot === undefined ? {} : { snapshot }),
   });
 }
 
-/** The targets of Whisper Glade: the two spirits at their slots, then the two path options at theirs. */
+/**
+ * The targets of Whisper Glade: the two spirits, then the two path options at their slots. The spirits start at their first
+ * two candidate spots; placeSpirits moves them to random spots before each appearance.
+ */
 function whisperTargetsOf(content: WhisperGladeContent): WhisperTarget[] {
   const spirits = content.spirits.flatMap((spirit, index) => {
     const slot = content.spiritSlots[index];
@@ -485,6 +490,30 @@ function whisperTargetsOf(content: WhisperGladeContent): WhisperTarget[] {
     { id: PATH_TARGET_IDS.fireflies, point: interactionPoint(content.pathSlots.fireflies), shape: 'fireflies' as const },
     { id: PATH_TARGET_IDS.candles, point: interactionPoint(content.pathSlots.candles), shape: 'candles' as const },
   ];
+}
+
+/**
+ * Places the two spirits at random spots (owner's request, 2026-12-03): the candidate spots are shuffled with the session's
+ * seeded generator, and placeRound takes the first two that the player reaches and that lie apart. Each spirit target
+ * gets its point, so the hit test finds it by identity as before. A placement inside a round keeps the round's snapshot
+ * (Req 12.1). Null when there are not two distinct reachable spots.
+ */
+function placeSpirits(
+  env: GardenEnv,
+  state: GardenState,
+  targets: readonly WhisperTarget[],
+  snapshot?: PlacedRound['snapshot'],
+): { targets: WhisperTarget[]; placed: PlacedRound; rng: Rng } | null {
+  const spots = shuffle(env.content.whisper.spiritSlots.map(interactionPoint), state.rng);
+  const spirits = spiritTargetsOf(targets);
+  const placed = placeOn(env, state, spots.items, spirits.length, FOREST_INTERACTION, snapshot);
+  if (placed.kind !== 'simultaneous') return null;
+  const moved = targets.map((target) => {
+    const index = spirits.indexOf(target);
+    const point = index < 0 ? undefined : placed.points[index];
+    return point === undefined ? target : { ...target, point };
+  });
+  return { targets: moved, placed, rng: spots.rng };
 }
 
 /** The spirit targets of a whisper stage (the ones that are not path options). */
@@ -522,19 +551,18 @@ function activate(env: GardenEnv, state: GardenState, id: StageId, frame: Garden
     const content = env.content.whisper;
     const targets = whisperTargetsOf(content);
     const started = startWhisperGlade(content, state.rng, frame.motion);
-    const spirits = spiritTargetsOf(targets).map((target) => target.point);
-    const placed = placeOn(env, state, spirits, spirits.length);
+    const spirits = placeSpirits(env, { ...state, rng: started.rng }, targets);
     // Two spirit positions need two distinct points (Req 5.1, garden-level 10.6 as approved): otherwise no usable slot.
-    if (placed.kind !== 'simultaneous') {
+    if (spirits === null) {
       effects.push({ kind: 'noSlot' });
       return { ...state, stage: null, placed: null, rounds: round, rng: started.rng };
     }
     return {
       ...state,
-      stage: { kind: 'whisper', id, rule: started.state, targets, round },
-      placed,
+      stage: { kind: 'whisper', id, rule: started.state, targets: spirits.targets, round },
+      placed: spirits.placed,
       rounds: round,
-      rng: started.rng,
+      rng: spirits.rng,
     };
   }
   if (id === 'whisper-hall') return activateHall(env, state, frame, effects);
@@ -940,6 +968,14 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
     next = { ...next, stage: { ...stage, rule: step.state } };
     next = attentionStep(next, step.events, effects);
     if (stage.rule.path.phase === 'waiting' && step.state.path.phase === 'open') next = placePath(env, next, effects);
+    // A new appearance of a spirit (the next presentation, or the same one after a mistake) moves the spirits to new random spots.
+    const appeared =
+      step.state.path.phase === 'waiting' &&
+      (step.state.attention.completed !== stage.rule.attention.completed || step.state.attention.mistakes !== stage.rule.attention.mistakes);
+    if (appeared && next.stage !== null && next.stage.kind === 'whisper') {
+      const spirits = placeSpirits(env, next, next.stage.targets, next.placed?.snapshot);
+      if (spirits !== null) next = { ...next, stage: { ...next.stage, targets: spirits.targets }, placed: spirits.placed, rng: spirits.rng };
+    }
     if (step.completed && step.state.path.dressing !== null) {
       effects.push({ kind: 'pathChosen', option: step.state.path.dressing });
       next = complete(next, stage.id, sessionInput, effects);

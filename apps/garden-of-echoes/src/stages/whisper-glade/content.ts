@@ -40,7 +40,7 @@ export interface WhisperGladeContent {
   readonly id: 'whisper-glade';
   readonly spirits: readonly Spirit[];
   readonly blocks: readonly Block[];
-  /** The slot of each spirit, in the order of `spirits`. */
+  /** The candidate spots of the spirits: each appearance takes two of them at random, inside the player's reach. */
   readonly spiritSlots: readonly SlotSpec[];
   /** The slots of the two path targets: fireflies on the left, candles on the right (Req 8.1). */
   readonly pathSlots: { readonly fireflies: SlotSpec; readonly candles: SlotSpec };

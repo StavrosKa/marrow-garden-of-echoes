@@ -696,11 +696,12 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
     const areasNow = activeHitAreas(garden, env.reach.frame);
     log = checkInvariant(log, 'no target active before travel stops', !(travelling && areasNow.length > 0), () => 'a hit area was active while travelling');
 
-    // Invariants 4 and 5, per round. A new placement starts a round and keeps its snapshot. Inside a round, the hit areas
-    // must use the radius of the round's snapshot, and the snapshot must not change.
+    // Invariants 4 and 5, per round. A placement with a new snapshot starts a round; the spirits are placed again at each
+    // appearance with the round's snapshot, and that is the same round. Inside a round, the hit areas must use the radius
+    // of the round's snapshot, and the snapshot must not change.
     const placed = garden.placed;
     const travelNow = travel?.distance ?? 0;
-    if (placed !== null && placed !== lastPlaced) {
+    if (placed !== null && placed.snapshot !== lastPlaced?.snapshot) {
       lastPlaced = placed;
       counts.placements++;
       if (placed.bandSlotsUsed > 0) counts.bandPlacements++;
@@ -712,7 +713,8 @@ function playSession(profile: SimProfile, seed: number, maxSteps: number): Sessi
       }
       roundStart = JSON.stringify(placed.snapshot);
       prevLive = JSON.stringify(snapshotRound(garden.help, TUNING));
-    } else if (placed !== null && placed === lastPlaced) {
+    } else if (placed !== null) {
+      lastPlaced = placed;
       log = checkInvariant(log, 'help levels unchanged in a round', JSON.stringify(placed.snapshot) === roundStart, () => 'the round snapshot changed');
       const live = JSON.stringify(snapshotRound(garden.help, TUNING));
       if (live !== prevLive) {

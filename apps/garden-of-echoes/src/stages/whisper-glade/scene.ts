@@ -68,5 +68,6 @@ export function withSpriteArt(target: SceneTarget, name: SpriteName): SceneTarge
 
 /** A key of the Whisper Glade targets that changes when the placement changes, so the scene is updated only then. */
 export function whisperSceneKey(state: GardenState): string {
-  return `whisper:${state.rounds}:${state.placed?.snapshot.radius ?? 0}`;
+  const points = state.placed?.points.map((point) => `${point.x},${point.y}`).join(';') ?? '';
+  return `whisper:${state.rounds}:${state.placed?.snapshot.radius ?? 0}:${points}`;
 }

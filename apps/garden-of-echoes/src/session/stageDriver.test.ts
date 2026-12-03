@@ -314,6 +314,30 @@ describe('the whisper stage in the session (requirements 5, 8, 12.1, 1.4)', () =
     expect(activeHitAreas(later, env.reach.frame)[0]?.radius).toBe(before?.radius);
   });
 
+  it('the spirits take random candidate spots, new ones at each appearance, the same for the same seed, with the round snapshot kept', () => {
+    const spotsOf = (seed: number): string[] => {
+      let state = whisperInPlay(seed);
+      const snapshot = state.placed?.snapshot;
+      const seen: string[] = [];
+      const record = (s: GardenState) => seen.push((s.placed?.points ?? []).map((p) => `${p.x},${p.y}`).join(' '));
+      record(state);
+      for (let shown = 1; shown < 4; shown++) {
+        const completed = (s: GardenState) => (s.stage?.kind === 'whisper' ? s.stage.rule.attention.completed : -1);
+        const target = completed(state) + 1;
+        state = playUntil(state, (s) => completed(s) >= target);
+        record(state);
+        // Req 12.1: the spirits move, but the round keeps its help levels.
+        expect(state.placed?.snapshot).toBe(snapshot);
+      }
+      return seen;
+    };
+    const candidates = new Set(env.content.whisper.spiritSlots.map((slot) => `${slot.x},${slot.y}`));
+    const first = spotsOf(7);
+    for (const spots of first) for (const spot of spots.split(' ')) expect(candidates.has(spot), spot).toBe(true);
+    expect(new Set(first).size).toBeGreaterThan(1);
+    expect(spotsOf(7)).toEqual(first);
+  });
+
   it('1.4: a completion under a pause reaches no rule, and the path stays closed for the choice', () => {
     let state = playUntil(whisperInPlay(), (s) => s.stage?.kind === 'whisper' && s.stage.rule.path.phase === 'open');
     const effects: GardenEffect[] = [];
