@@ -17,6 +17,7 @@ import bloomJson from '../stages/bloom/content.json';
 import { worldToScreen, parallaxMargin, type WorldPoint } from 'world-view';
 import { boxFixture, fixtureOf, lanternPoints, PLAY_ASPECT, PLAY_FRAME, searchBox, usableAmong, type ReachFixture, type WristGrids } from './reachFixtures';
 import { createGarden, interactionPoint, stepGarden, type GardenEnv } from './stageDriver';
+import { TARGET_RADIUS_SCALE } from '../stages/shared/placeRound';
 
 const REST = { travel: 0, head: { x: 0, y: 0 } };
 const MARGIN = parallaxMargin(1, PLAY_ASPECT);
@@ -97,7 +98,8 @@ describe('the whisper stage needs two distinct points, else the no-usable-slot s
   });
 
   it('a reach that serves one spirit slot goes to the no-usable-slot screen when the whisper stage starts', () => {
-    const fixture = searchBox('right', 0.2, (f) => usableAmong(f, spiritPoints).length === 1);
+    // The spirits' own hit radius (a quarter of the help radius, owner 2026-12-03) decides which spots a reach serves.
+    const fixture = searchBox('right', 0.2, (f) => usableAmong(f, spiritPoints, TUNING.hitRadius * TARGET_RADIUS_SCALE.spirit).length === 1);
     expect(fixture, 'a reach serving one spirit slot').not.toBeNull();
     if (fixture === null) return;
     const env: GardenEnv = {

@@ -39,7 +39,7 @@ This file is the source of truth for how input becomes interaction. Numbers mark
 - A slot is usable when its whole hit circle, expanded by the maximum interaction-layer parallax offset, lies on valid comfort cells of at least one active wrist.
 - If fewer usable slots exist than the stage needs, targets are presented one after another in the usable slots. If no slot is usable, show "Retry calibration" and "Try without camera". Never enlarge the comfort map to make a check pass.
 - Target hit radius starts at 0.09 of viewport height, range 0.07-0.13 *(tune)*. The visible object may be smaller than its hit area, never larger.
-- Exception approved by the owner (2026-12-03): every target of the game uses half the help level's hit radius (0.045 at the start, 0.035-0.065 over the range).
+- Exception approved by the owner (2026-12-03): every target of the game uses half the help level's hit radius (0.045 at the start, 0.035-0.065 over the range), and the Whisper Glade spirits a quarter of it (0.0225 at the start, 0.0175-0.0325).
 - The Whisper Glade spirits take random candidate spots at each appearance, drawn with the session's seeded generator and only where the active wrist reaches.
 
 ## 5. Dwell selection

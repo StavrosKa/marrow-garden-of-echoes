@@ -58,8 +58,8 @@ export interface PlaceRoundInput {
   readonly radiusScale?: number;
 }
 
-/** The hit radius factors of the targets. */
-export const TARGET_RADIUS_SCALE = Object.freeze({ normal: 1, small: 0.5 });
+/** The hit radius factors of the targets: every target is small, and the Whisper Glade spirits are half that again (owner, 2026-12-03). */
+export const TARGET_RADIUS_SCALE = Object.freeze({ normal: 1, small: 0.5, spirit: 0.25 });
 
 /** The grids of the active wrists only. A wrist with no grid stays absent. */
 function activeGrids(grids: WristGrids, active: readonly WristId[]): WristGrids {

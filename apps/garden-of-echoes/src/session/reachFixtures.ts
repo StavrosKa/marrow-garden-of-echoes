@@ -84,11 +84,11 @@ export function searchBox(wrist: WristId, side: number, accept: (fixture: ReachF
 }
 
 /** The usable slots among `points` for a fixture's reach (the placement's own usable test). */
-export function usableAmong(fixture: ReachFixture, points: readonly WorldPoint[]): number[] {
+export function usableAmong(fixture: ReachFixture, points: readonly WorldPoint[], r: number = TUNING.hitRadius): number[] {
   const usable: number[] = [];
   points.forEach((point, index) => {
     const screen = worldToScreen(point, REST, PLAY_FRAME);
-    if (screen !== null && isSlotUsable(screen, fixture.grids, fixture.mapping, TUNING.hitRadius, MARGIN, TUNING) !== null) usable.push(index);
+    if (screen !== null && isSlotUsable(screen, fixture.grids, fixture.mapping, r, MARGIN, TUNING) !== null) usable.push(index);
   });
   return usable;
 }

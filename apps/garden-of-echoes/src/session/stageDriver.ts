@@ -509,7 +509,7 @@ function placeSpirits(
 ): { targets: WhisperTarget[]; placed: PlacedRound; rng: Rng } | null {
   const spots = shuffle(env.content.whisper.spiritSlots.map(interactionPoint), state.rng);
   const spirits = spiritTargetsOf(targets);
-  const placed = placeOn(env, state, spots.items, spirits.length, FOREST_INTERACTION, snapshot);
+  const placed = placeOn(env, state, spots.items, spirits.length, FOREST_INTERACTION, snapshot, TARGET_RADIUS_SCALE.spirit);
   if (placed.kind !== 'simultaneous') return null;
   const moved = targets.map((target) => {
     const index = spirits.indexOf(target);

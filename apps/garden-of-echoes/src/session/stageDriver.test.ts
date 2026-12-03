@@ -339,13 +339,13 @@ describe('the whisper stage in the session (requirements 5, 8, 12.1, 1.4)', () =
     expect(spotsOf(7)).toEqual(first);
   });
 
-  it('the lanterns, the spirits and the path options have half the hit radius of the help level (owner, 2026-12-03)', () => {
+  it('the lanterns and the path options have half the hit radius of the help level, and the spirits a quarter (owner, 2026-12-03)', () => {
     const half = (state: GardenState) => snapshotRound(state.help, TUNING).radius / 2;
     const lantern = lanternInPlay();
     expect(lantern.placed?.snapshot.radius).toBeCloseTo(half(lantern), 10);
     const whisper = whisperInPlay();
-    expect(whisper.placed?.snapshot.radius).toBeCloseTo(half(whisper), 10);
-    expect(activeHitAreas(whisper, env.reach.frame)[0]?.radius).toBeCloseTo(half(whisper), 10);
+    expect(whisper.placed?.snapshot.radius).toBeCloseTo(half(whisper) / 2, 10);
+    expect(activeHitAreas(whisper, env.reach.frame)[0]?.radius).toBeCloseTo(half(whisper) / 2, 10);
     const path = playUntil(whisper, (s) => s.stage?.kind === 'whisper' && s.stage.rule.path.phase === 'open');
     expect(path.placed?.snapshot.radius).toBeCloseTo(half(path), 10);
   });
