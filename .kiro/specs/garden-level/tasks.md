@@ -137,5 +137,6 @@ Rules for every task:
   - [x] 14.2 The spirits take two random candidate spots at each appearance (seeded generator, `placeRound` with n = 2), keeping the round's snapshot (Req 12.4). Test: `stageDriver.test.ts`, "the spirits take random candidate spots".
   - [x] 14.3 The lanterns, the spirits and the path options use half the hit radius (`TARGET_RADIUS_SCALE.small`); their images, sized in hit radii, follow. Test: `stageDriver.test.ts`, "half the hit radius".
   - [x] 14.4 The hall door, the echo objects, the replay target and the Bloom controls take half the hit radius too (`placeOn` passes `TARGET_RADIUS_SCALE.small` for every round). The door in front of the hall is half its size, and from `AT_DOOR` the backdrop is `door`, the Whisper Glade without its ground and path. Test: `hallLayers.test.ts`, "in front of the hall door the forest has no path".
+  - [x] 14.5 Every stage button moves into one row on the left (`.garden-toolbar`), in rounded glass at 80% opacity (art-and-theme design 5a). The scene build keeps only the latest of several builds, so two backdrop switches in a row (the door, then the hall) never leave an old scene drawing. Test: `setupCss.test.ts`, "the stage buttons sit in one row".
   - Verification: typecheck, lint, unit tests and build pass. No e2e run, at the owner's request.
-    _Requirements: 10.1, 10.3, 10.6, 12.1, 12.4, 5.1, 8.1, hall-level 2.3, 5.1, bloom-garden 1.5_
+    _Requirements: 10.1, 10.3, 10.6, 12.1, 12.4, 5.1, 8.1, 7.3, hall-level 2.3, 5.1, 14.3, bloom-garden 1.5, 2.7, art-and-theme 5.4_
