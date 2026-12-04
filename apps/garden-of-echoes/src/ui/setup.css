@@ -94,7 +94,7 @@
 .garden-home__hero {
   position: relative;
   overflow: hidden;
-  padding: 1.5rem 1rem 4rem;
+  padding: 1.5rem 1rem 1rem;
 }
 .garden-home__backdrop,
 .garden-home__particles {
@@ -353,7 +353,7 @@
   gap: 4rem;
   width: min(100% - 2rem, 72rem);
   margin: 0 auto;
-  padding: 1.5rem 0 4rem;
+  padding: 0 0 4rem;
 }
 .garden-home__how-title {
   margin: 0;
@@ -405,6 +405,9 @@
   background-size: contain;
   background-position: center;
   filter: drop-shadow(0 0 0.875rem rgba(240, 168, 64, 0.7));
+}
+.garden-home__step:first-child .garden-home__step-art {
+  top: -2.25rem;
 }
 .garden-home__step-title {
   margin: 0 0 0.5rem;
