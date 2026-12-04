@@ -79,21 +79,26 @@ interface DoorBox {
   readonly top: number;
   readonly width: number;
   readonly height: number;
+  /** The art fills the whole box, stretched taller than its file ratio (owner, 2026-12-04). */
+  readonly fill?: true;
 }
 
 /**
- * The back door stands on the far wall, behind the targets, filling the wall's arched window (owner, 2026-12-04): as wide as the
- * window allows, its foot on the window's sill; its height follows the file's ratio, so the whole door shows.
+ * The back door stands on the far wall, behind the targets, filling the wall's arched window (owner, 2026-12-04): its width
+ * is the window's, and it is stretched up to the top of the arch, so its foot sits on the sill.
  */
-const BACK_BOX: DoorBox = { left: 41.5, top: 13, width: 17, height: 80 };
+const BACK_BOX: DoorBox = { left: 41.5, top: 13, width: 17, height: 80, fill: true };
 
 /**
  * The hall in front of the door step (owner, 2026-12-04): once the stone arch is done, the house stands at the arch, at half the
  * width it had among the far trees (16% of the screen), its foot on the arch's foot; the arch was measured on the screen at the
  * door's stop. Its door is the owner's door, sized so the leaf's opening covers the house's own door.
  */
-/** The owner's growth of the house (2026-12-04): the house, its door and the handle's ring are drawn this many times larger. */
-const HOUSE_GROWTH = 2;
+/**
+ * The owner's growth of the house (2026-12-04): the house, its door and the handle's ring are drawn this many times larger than
+ * the far-trees size (8%). It was 2 at first, and the owner asked for three times that again, so it is 6 now.
+ */
+const HOUSE_GROWTH = 6;
 const HOUSE = { centreX: 49.71, bottom: 93.48, width: 8 * HOUSE_GROWTH } as const;
 /** The house's own door in hall-exterior (0 to 1 of the file), and the handle in hall-door-leaf, measured on the delivered files. */
 const HOUSE_DOOR = { x0: 0.447, y0: 0.598, x1: 0.528, y1: 0.784 } as const;
@@ -131,7 +136,7 @@ function doorArtItems(id: 'entrance' | 'back', box: DoorBox, view: DoorView, mot
   const frameArt = artCssOf(files.frame);
   const leafArt = artCssOf(files.leaf);
   if (frameArt === undefined || leafArt === undefined) return undefined;
-  const fitted = Math.min(box.height, ((box.width / PERCENT) * aspect * PERCENT) / (frameArt.width / frameArt.height));
+  const fitted = box.fill ? box.height : Math.min(box.height, ((box.width / PERCENT) * aspect * PERCENT) / (frameArt.width / frameArt.height));
   const top = box.top + box.height - fitted;
   const { opening } = files;
   const place = (left: number, y: number, width: number, height: number) => ({

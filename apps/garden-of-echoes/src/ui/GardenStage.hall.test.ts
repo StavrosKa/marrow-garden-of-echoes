@@ -102,7 +102,7 @@ describe('the decoration of the hall (hallDecor.ts)', () => {
     const { house, handle } = entranceGeometry(ASPECT);
     expect(hall.door.slot.x).toBeCloseTo((handle.x / 100) * ASPECT, 3);
     expect(hall.door.slot.y).toBeCloseTo(handle.y / 100, 3);
-    expect(house.width).toBe(16);
+    expect(house.width).toBe(48);
     expect((house.left + house.width / 2) / 100 * ASPECT).toBeCloseTo(hall.arch.slot.x, 2);
   });
 
