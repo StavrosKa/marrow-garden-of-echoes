@@ -89,7 +89,7 @@ interface DoorBox {
  * The back door stands on the far wall, behind the targets, filling the wall's arched window (owner, 2026-12-04): its width
  * is the window's, and it is stretched up to the top of the arch, so its foot sits on the sill.
  */
-const BACK_BOX: DoorBox = { left: 41.5, top: 13, width: 17, height: 80, fill: true };
+const BACK_BOX: DoorBox = { left: 39.9, top: 11.5, width: 20.6, height: 79, fill: true };
 
 /**
  * The hall in front of the door step (owner, 2026-12-04): once the stone arch is done, the house stands at the arch, at half the

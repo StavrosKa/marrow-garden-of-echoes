@@ -9,7 +9,7 @@ export const ART_NAMES = [
   'glade1-ground', 'glade1-trunk-left', 'glade1-trunk-right',
   'glade2-ground', 'forest-fartrees-b', 'glade2-trunk-left', 'glade2-trunk-right',
   'stones-1', 'stones-2', 'mushrooms-1', 'mushrooms-2', 'hall-exterior', 'hall-door-frame', 'hall-door-leaf',
-  'hall-wall', 'hall-columns', 'hall-furniture', 'hall-arch', 'hall-drape-left', 'hall-drape-right',
+  'hall-wall', 'hall-columns', 'hall-arch', 'hall-drape-left', 'hall-drape-right',
   'hall-backdoor-frame', 'hall-backdoor-leaf', 'candle-unlit', 'candle-lit',
   'bloom-backdrop', 'bloom-ground',
 ] as const;
@@ -29,7 +29,7 @@ export const DELIVERED: ReadonlySet<ArtName> = new Set<ArtName>([
   'glade1-ground', 'glade1-trunk-left', 'glade1-trunk-right',
   'glade2-ground', 'forest-fartrees-b', 'glade2-trunk-left', 'glade2-trunk-right',
   'stones-1', 'stones-2', 'mushrooms-1', 'mushrooms-2', 'hall-exterior', 'hall-door-frame', 'hall-door-leaf',
-  'hall-wall', 'hall-columns', 'hall-furniture', 'hall-arch', 'hall-drape-left',
+  'hall-wall', 'hall-columns', 'hall-arch', 'hall-drape-left',
   'hall-backdoor-frame', 'hall-backdoor-leaf', 'candle-unlit', 'candle-lit',
   'bloom-backdrop', 'bloom-ground',
 ]);

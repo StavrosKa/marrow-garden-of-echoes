@@ -30,7 +30,7 @@ describe('the hall layer table (hallLayers.ts)', () => {
   it('3.1: the layers run from far to near, with the back wall behind the furniture and columns, and the arch and drapes in front', () => {
     const names = (id: string) => (HALL_BANDS[id] ?? []).map((band) => band.name);
     expect(names('layer-1')).toEqual(['hall-wall']);
-    expect(names('layer-2')).toEqual(expect.arrayContaining(['hall-columns', 'hall-furniture']));
+    expect(names('layer-2')).toEqual(expect.arrayContaining(['hall-columns']));
     expect(names('layer-4')).toEqual(['hall-arch', 'hall-drape-left', 'hall-drape-right']);
     expect(HALL_BANDS['layer-3']).toBeUndefined();
   });

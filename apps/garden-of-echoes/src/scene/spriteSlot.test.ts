@@ -37,7 +37,6 @@ describe('sprite slots', () => {
       'candle-lit',
       'hall-wall',
       'hall-columns',
-      'hall-furniture',
       'hall-arch',
       'hall-drape-left',
       'hall-drape-right',

@@ -23,12 +23,12 @@
   "candles": {
     "perRound": 3,
     "slots": [
-      { "x": 0.555, "y": 0.59, "depth": 29, "anchor": 17 },
-      { "x": 1.223, "y": 0.59, "depth": 29, "anchor": 17 },
-      { "x": 0.449, "y": 0.59, "depth": 29, "anchor": 17 },
-      { "x": 1.329, "y": 0.59, "depth": 29, "anchor": 17 },
-      { "x": 0.34, "y": 0.59, "depth": 29, "anchor": 17 },
-      { "x": 1.438, "y": 0.59, "depth": 29, "anchor": 17 }
+      { "x": 0.555, "y": 0.9, "depth": 29, "anchor": 17 },
+      { "x": 1.223, "y": 0.9, "depth": 29, "anchor": 17 },
+      { "x": 0.449, "y": 0.9, "depth": 29, "anchor": 17 },
+      { "x": 1.329, "y": 0.9, "depth": 29, "anchor": 17 },
+      { "x": 0.34, "y": 0.9, "depth": 29, "anchor": 17 },
+      { "x": 1.438, "y": 0.9, "depth": 29, "anchor": 17 }
     ]
   },
   "copy": { "watch": "hall.watch", "yourTurn": "hall.yourTurn", "mistake": "hall.mistake", "replay": "hall.replay" }
