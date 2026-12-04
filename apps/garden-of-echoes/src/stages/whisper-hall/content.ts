@@ -41,6 +41,9 @@ export interface HallCopy {
 export interface WhisperHallContent {
   readonly version: 2;
   readonly id: 'whisper-hall';
+  /** The first target in front of the hall: the centre of the stone arch among the far trees (owner, 2026-12-04). */
+  readonly arch: { readonly slot: SlotSpec; readonly copy: string };
+  /** The second target: the handle of the door, which stands at the arch once the arch is done. */
   readonly door: { readonly slot: SlotSpec; readonly copy: string };
   readonly echoes: { readonly objects: readonly EchoObject[]; readonly slots: readonly SlotSpec[] };
   /** The length of each round's sequence (Req 6.1). */
@@ -49,9 +52,9 @@ export interface WhisperHallContent {
   readonly copy: HallCopy;
 }
 
-/** Every copy key the stage uses: the door line and the four hall lines. */
+/** Every copy key the stage uses: the arch and door lines and the four hall lines. */
 export function copyKeysOf(content: WhisperHallContent): string[] {
-  return [content.door.copy, content.copy.watch, content.copy.yourTurn, content.copy.mistake, content.copy.replay];
+  return [content.arch.copy, content.door.copy, content.copy.watch, content.copy.yourTurn, content.copy.mistake, content.copy.replay];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -64,13 +67,13 @@ function readCopyKey(value: unknown, path: string, issues: ContentIssue[]): stri
   return null;
 }
 
-function readDoor(value: unknown, issues: ContentIssue[]): WhisperHallContent['door'] | null {
+function readDoor(value: unknown, path: 'arch' | 'door', issues: ContentIssue[]): WhisperHallContent['door'] | null {
   if (!isRecord(value)) {
-    issues.push({ path: 'door', message: 'door must be an object with a slot and a copy key' });
+    issues.push({ path, message: `${path} must be an object with a slot and a copy key` });
     return null;
   }
-  const slot = readSlot(value.slot, 'door.slot', issues);
-  const copy = readCopyKey(value.copy, 'door.copy', issues);
+  const slot = readSlot(value.slot, `${path}.slot`, issues);
+  const copy = readCopyKey(value.copy, `${path}.copy`, issues);
   return slot !== null && copy !== null ? { slot, copy } : null;
 }
 
@@ -189,7 +192,8 @@ export function validateWhisperHall(json: unknown): ContentResult<WhisperHallCon
   const issues: ContentIssue[] = [];
   if (json.version !== VERSION) issues.push({ path: 'version', message: `version = ${String(json.version)} must be ${VERSION}` });
   if (json.id !== STAGE_ID) issues.push({ path: 'id', message: `id = ${String(json.id)} must be ${STAGE_ID}` });
-  const door = readDoor(json.door, issues);
+  const arch = readDoor(json.arch, 'arch', issues);
+  const door = readDoor(json.door, 'door', issues);
   const echoes = isRecord(json.echoes) ? json.echoes : null;
   if (echoes === null) issues.push({ path: 'echoes', message: 'echoes must be an object with objects and slots' });
   const objects = echoes === null ? null : readObjects(echoes.objects, issues);
@@ -197,10 +201,10 @@ export function validateWhisperHall(json: unknown): ContentResult<WhisperHallCon
   const rounds = readRounds(json.rounds, objects?.length ?? OBJECT_COUNT, issues);
   const candles = readCandles(json.candles, rounds?.length ?? ROUND_COUNT, issues);
   const copy = readCopy(json.copy, issues);
-  if (issues.length > 0 || door === null || objects === null || slots === null || rounds === null || candles === null || copy === null) {
+  if (issues.length > 0 || arch === null || door === null || objects === null || slots === null || rounds === null || candles === null || copy === null) {
     return { ok: false, issues };
   }
-  return { ok: true, value: { version: VERSION, id: STAGE_ID, door, echoes: { objects, slots }, rounds, candles, copy } };
+  return { ok: true, value: { version: VERSION, id: STAGE_ID, arch, door, echoes: { objects, slots }, rounds, candles, copy } };
 }
 
 /** Like validateWhisperHall, but throws once with every issue joined, for startup (design 4.2). */

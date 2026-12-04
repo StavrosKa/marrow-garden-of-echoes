@@ -602,21 +602,25 @@ function activateBloom(env: GardenEnv, state: GardenState, effects: GardenEffect
  * Places the door target when the session stops in front of the hall door (hall-level Req 1.1, 1.2). The door slot is
  * anchored at the travel where the stop is, so its depth scale is 1 there. No usable slot gives the no-slot screen.
  */
-function placeDoor(env: GardenEnv, state: GardenState, effects: GardenEffect[]): GardenState {
+function placeDoor(env: GardenEnv, state: GardenState, effects: GardenEffect[], rule: DoorState = createDoor()): GardenState {
   const round = state.rounds + 1;
-  const content = env.content.hall;
-  const slot = content.door.slot;
-  const placed = placeOn(env, state, [placeholderPointOf(slot)], 1, placeholderLayerOf(slot));
+  const step = doorStepOf(env.content.hall, rule);
+  const placed = placeOn(env, state, [placeholderPointOf(step.slot)], 1, placeholderLayerOf(step.slot));
   if (placed.kind === 'none') {
     effects.push({ kind: 'noSlot' });
     return { ...state, stage: null, placed: null, rounds: round };
   }
   return {
     ...state,
-    stage: { kind: 'hall-door', id: 'whisper-hall', rule: createDoor(), copy: content.door.copy, round },
+    stage: { kind: 'hall-door', id: 'whisper-hall', rule, copy: step.copy, round },
     placed,
     rounds: round,
   };
+}
+
+/** The slot and line of the step in front of the hall: the stone arch first, then the door handle (owner, 2026-12-04). */
+export function doorStepOf(content: WhisperHallContent, rule: DoorState): WhisperHallContent['door'] {
+  return rule.phase === 'arch' ? content.arch : content.door;
 }
 
 /**
@@ -988,6 +992,8 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
   if (stage.kind === 'hall-door') {
     const step = stepDoor(stage.rule, selections);
     next = { ...next, stage: { ...stage, rule: step.state } };
+    // The arch done, the house and its door stand at the arch, and the handle is a new placement (owner, 2026-12-04).
+    if (step.archDone) next = placeDoor(env, next, effects, step.state);
     // The door opens the way into the hall. It does not complete the stage (hall-level Req 1.5).
     if (step.opened) next = openDoor(next, sessionInput, effects);
     return { state: next, effects };

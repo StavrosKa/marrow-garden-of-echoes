@@ -1,10 +1,10 @@
-// The keyboard equivalent of the hall's targets in simulated input (hall-level Req 14.3): the door target, the three echo objects
+// The keyboard equivalent of the hall's targets in simulated input (hall-level Req 14.3): the arch, the door handle, the three echo objects
 // and the replay target each have a button, and holding Enter or Space on it holds the simulated pointer on the target. The
 // selection is the usual dwell, so the rules do not change. The names come from the copy and give no hint of the sequence.
 import type { PointerInput } from 'marrow/core';
 import type { GardenCopyKey } from '../copy/garden';
 import type { DrawnTarget } from '../session/stageDriver';
-import { DOOR_TARGET_ID } from '../stages/whisper-hall/rules';
+import { ARCH_TARGET_ID, DOOR_TARGET_ID } from '../stages/whisper-hall/rules';
 
 export interface KeyTarget {
   readonly id: string;
@@ -29,8 +29,8 @@ const BLOOM_NAMES: Readonly<Record<string, GardenCopyKey>> = {
 /** The buttons for these targets in a fixed order: the door, the echo objects by their place, then the replay target. */
 export function keyTargetsOf(targets: readonly DrawnTarget[]): KeyTarget[] {
   const out: KeyTarget[] = [];
-  const door = targets.find((target) => target.id === DOOR_TARGET_ID && target.centre !== null);
-  if (door !== undefined) out.push({ id: door.id, nameKey: 'hall.keyDoor', active: door.active });
+  const door = targets.find((target) => (target.id === ARCH_TARGET_ID || target.id === DOOR_TARGET_ID) && target.centre !== null);
+  if (door !== undefined) out.push({ id: door.id, nameKey: door.id === ARCH_TARGET_ID ? 'hall.keyArch' : 'hall.keyDoor', active: door.active });
   for (const target of targets.filter((candidate) => candidate.shape === 'echo' && candidate.centre !== null).sort((a, b) => a.index - b.index)) {
     const nameKey = ECHO_NAMES[target.index];
     if (nameKey !== undefined) out.push({ id: target.id, nameKey, active: target.active });

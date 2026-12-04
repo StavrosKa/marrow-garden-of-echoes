@@ -13,7 +13,7 @@ import {
 import { ATTENTION_TUNING, type AttentionEvent } from 'marrow/challenges';
 import { TUNING as WORLD_TUNING, targetScreen, type LayerRef, type WorldPoint } from 'world-view';
 import { INTERACTION_LAYER } from '../scene/forestLayers';
-import { placeRound } from '../stages/shared/placeRound';
+import { placeRound, TARGET_RADIUS_SCALE } from '../stages/shared/placeRound';
 import { snapshotRound } from './roundSnapshot';
 import { describe, expect, it } from 'vitest';
 import { loadSegments } from '../journeys/journeys';
@@ -24,7 +24,7 @@ import { loadWhisperGlade } from '../stages/whisper-glade/content';
 import whisperGladeJson from '../stages/whisper-glade/content.json';
 import { loadWhisperHall } from '../stages/whisper-hall/content';
 import whisperHallJson from '../stages/whisper-hall/content.json';
-import { DOOR_TARGET_ID, REPLAY_TARGET_ID } from '../stages/whisper-hall/rules';
+import { ARCH_TARGET_ID, DOOR_TARGET_ID, REPLAY_TARGET_ID } from '../stages/whisper-hall/rules';
 import { loadBloom } from '../stages/bloom/content';
 import bloomJson from '../stages/bloom/content.json';
 import {
@@ -556,7 +556,7 @@ describe('every authored slot is on screen at its activation travel (requirement
    * Places one round of the given slots at this travel under the help level, and checks that the round places all of
    * them and that every placed target's centre is inside the play frame. The round is placed as the driver places it.
    */
-  function expectRoundOnScreen(label: string, points: readonly WorldPoint[], layer: LayerRef, travel: number): void {
+  function expectRoundOnScreen(label: string, points: readonly WorldPoint[], layer: LayerRef, travel: number, radiusScale: number = TARGET_RADIUS_SCALE.normal): void {
     for (const [level, help] of [
       ['rest', restHelp],
       ['raised', raisedHelp],
@@ -573,6 +573,7 @@ describe('every authored slot is on screen at its activation travel (requirement
         layer,
         bandY: ATTENTION_TUNING.restingBandY,
         core: TUNING,
+        radiusScale,
       });
       const where = `${label} at travel ${travel}, ${level} help`;
       expect(placed.kind, where).not.toBe('none');
@@ -600,9 +601,11 @@ describe('every authored slot is on screen at its activation travel (requirement
     expectRoundOnScreen('path round', paths, forestLayer, arrival);
   });
 
-  it('17 Whisper Hall: the door slot places at the journey B arrival, and the echo slots at the door arrival, each on its own layer', () => {
-    const door = env.content.hall.door.slot;
-    expectRoundOnScreen('hall door', [placeholderPointOf(door)], placeholderLayerOf(door), segments.journeyB.to);
+  it('17 Whisper Hall: the arch and handle slots place at the journey B arrival, and the echo slots at the door arrival, each on its own layer', () => {
+    // The arch and the handle stand low, at the foot of the far trees; like every target of the game they have half the help radius.
+    for (const [label, slot] of [['hall arch', env.content.hall.arch.slot], ['door handle', env.content.hall.door.slot]] as const) {
+      expectRoundOnScreen(label, [placeholderPointOf(slot)], placeholderLayerOf(slot), segments.journeyB.to, TARGET_RADIUS_SCALE.small);
+    }
     const echoes = env.content.hall.echoes.slots;
     const first = echoes[0];
     if (first === undefined) throw new Error('the hall has no echo slot');
@@ -766,12 +769,21 @@ function toYourTurn(state: GardenState): GardenState {
 }
 
 describe('the hall door (hall-level requirement 1)', () => {
-  it('1.1 1.2: the session stops in front of the door, with one door target placed through placeRound and the door line shown', () => {
-    const state = atHallDoor();
+  it('1.1 1.2: the session stops in front of the door with the arch target placed through placeRound, then the handle is a new placement', () => {
+    let state = atHallDoor();
     expect(state.session.phase).toBe('AT_DOOR');
     expect(state.stage?.kind).toBe('hall-door');
     expect(state.placed?.points).toHaveLength(1);
-    expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId)).toEqual([DOOR_TARGET_ID]);
+    expect(activeHitAreas(state, env.reach.frame).map((area) => area.targetId)).toEqual([ARCH_TARGET_ID]);
+    expect(drawnTargetsOf(state, env.reach.frame).map((target) => target.id)).toEqual([ARCH_TARGET_ID]);
+    expect(instructionKeyOf(state)).toBe('hall.arch');
+    const rounds = state.rounds;
+    for (let i = 0; i < 400 && state.stage?.kind === 'hall-door' && state.stage.rule.phase === 'arch'; i++) {
+      state = stepGarden(env, state, frame({ pointers: pointerOnActive(state) })).state;
+    }
+    expect(state.session.phase).toBe('AT_DOOR');
+    expect(state.rounds).toBe(rounds + 1);
+    expect(state.placed?.points).toHaveLength(1);
     expect(drawnTargetsOf(state, env.reach.frame).map((target) => target.id)).toEqual([DOOR_TARGET_ID]);
     expect(instructionKeyOf(state)).toBe('hall.door');
   });

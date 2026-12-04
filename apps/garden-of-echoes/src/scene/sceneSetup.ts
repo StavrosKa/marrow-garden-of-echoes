@@ -40,13 +40,14 @@ function bloomSceneTargets(state: GardenState): SceneTarget[] {
   return BLOOM_ROLES.map((role): SceneTarget => ({ id: `bloom-place:${role}`, point: stage.controls[role], r: placed.snapshot.radius, colour }));
 }
 
-/** The one visible disc of the hall door (hall-level Req 1.1), at its placed point. */
+/** The one target in front of the hall at its placed point: the owner's orb on the stone arch, then a disc on the door handle. */
 function placeholderSceneTargets(state: GardenState): SceneTarget[] {
   const stage = state.stage;
   const placed = state.placed;
   const point = placed?.points[0];
   if (stage === null || stage.kind !== 'hall-door' || placed === null || point === undefined) return [];
-  return [{ id: stage.rule.targetId, point, r: placed.snapshot.radius, colour: spriteSlot('lantern-unlit').drawable[0]?.colour ?? 0 }];
+  const target: SceneTarget = { id: stage.rule.targetId, point, r: placed.snapshot.radius, colour: spriteSlot('lantern-unlit').drawable[0]?.colour ?? 0 };
+  return [stage.rule.phase === 'arch' ? withTargetArt(target, 'echo-orb', ECHO_IMAGE) : target];
 }
 
 /**
@@ -72,7 +73,7 @@ export function sceneKeyOf(state: GardenState): string {
   if (state.stage?.kind === 'whisper') return whisperSceneKey(state);
   if (state.stage?.kind === 'bloom') return `bloom:${state.placed?.points.length ?? 0}:${state.placed?.snapshot.radius ?? 0}`;
   if (state.stage?.kind === 'hall-door') {
-    return `${state.stage.kind}:${state.stage.rule.done ? 1 : 0}:${state.placed?.points.length ?? 0}:${state.placed?.snapshot.radius ?? 0}`;
+    return `${state.stage.kind}:${state.stage.rule.phase}:${state.stage.rule.done ? 1 : 0}:${state.placed?.points.length ?? 0}:${state.placed?.snapshot.radius ?? 0}`;
   }
   if (state.stage?.kind === 'hall') return `hall:${state.placed?.points.length ?? 0}:${state.placed?.snapshot.radius ?? 0}`;
   return lanternSceneKey(state);
@@ -257,8 +258,32 @@ const WHISPER_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
   ],
 };
 
-/** The Whisper Glade in front of the hall door: the same bands without the ground and its props, so no path is left. */
-const DOOR_BANDS: Readonly<Record<string, readonly LayerBand[]>> = { ...WHISPER_BANDS, 'layer-3': [] };
+/** The far layers end at the foot of the fog; the door backdrop zooms them from the top centre by this much, so they reach the bottom edge. */
+export const DOOR_ZOOM = 1 / 0.86;
+
+const zoomRect = (r: Rect): Rect => ({
+  x0: 0.5 + (r.x0 - 0.5) * DOOR_ZOOM,
+  x1: 0.5 + (r.x1 - 0.5) * DOOR_ZOOM,
+  y0: r.y0 * DOOR_ZOOM,
+  y1: r.y1 * DOOR_ZOOM,
+});
+const zoomBand = (band: LayerBand): LayerBand => ({
+  ...band,
+  art: { ...band.art, bounds: zoomRect(band.art.bounds) },
+  ...(band.placeholder === undefined ? {} : { placeholder: { ...band.placeholder, bounds: zoomRect(band.placeholder.bounds) } }),
+});
+
+/**
+ * The Whisper Glade in front of the hall door (owner, 2026-12-04): no ground, props or hall, and the far layers zoomed so no
+ * empty strip is left under the fog. The hall and its door are drawn by the door stage itself, after the arch (hallDecor.ts).
+ */
+const DOOR_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
+  'layer-0': [SKY_BAND],
+  'layer-1': [zoomBand(HILLS_BAND)],
+  'layer-2': (WHISPER_BANDS['layer-2'] ?? []).filter((band) => band !== HALL_EXTERIOR_BAND).map(zoomBand),
+  'layer-3': [],
+  'layer-4': WHISPER_BANDS['layer-4'] ?? [],
+};
 
 /** The layer table and the bands of each backdrop. */
 const SCENES: Readonly<Record<Backdrop, { readonly table: readonly LayerTableEntry[]; readonly bands: Readonly<Record<string, readonly LayerBand[]>> }>> = {

@@ -41,7 +41,7 @@ Steering references follow garden-level: "steering 7" is the session state machi
 
 #### Acceptance criteria
 
-1. WHEN journey B has stopped in front of the hall door, THE app SHALL show one door target and the instruction "Hold your light on the door."
+1. WHEN journey B has stopped in front of the hall door, THE app SHALL show one target at the centre of the stone arch among the far trees, drawn as the echo orb, with the instruction "Hold your light on the stone arch." No house and no door SHALL be in the picture yet. WHEN that target is selected, THE house SHALL stand at the arch at half the width it had among the far trees, with the door over its own door, and THE app SHALL show one door target on the door handle with the instruction "Hold your light on the door handle." (owner, 2026-12-04). The handle is a new placement.
 2. THE door target SHALL be placed into a usable slot by the placement rules of garden-level Requirement 10, and selected with a completed dwell under the rules of marrow-input. This spec SHALL NOT write a new dwell reducer.
 3. THE door target SHALL become active only after travel has fully stopped.
 4. THE door target SHALL carry a visual cue when its dwell completes. The sound cue SHALL be optional.
@@ -218,13 +218,15 @@ Steering references follow garden-level: "steering 7" is the session state machi
 
 | Key | Draft text |
 |---|---|
-| `hall.door` | Hold your light on the door. |
+| `hall.arch` | Hold your light on the stone arch. |
+| `hall.door` | Hold your light on the door handle. |
 | `hall.watch` | Watch. |
 | `hall.yourTurn` | Your turn. |
 | `hall.replay` | Listen again. |
 | `hall.mistake` | Let's listen again. |
 | `hall.keys` | Hall targets |
-| `hall.keyDoor` | The door |
+| `hall.keyArch` | The arch |
+| `hall.keyDoor` | The handle |
 | `hall.keyEchoFirst` | First echo |
 | `hall.keyEchoSecond` | Second echo |
 | `hall.keyEchoThird` | Third echo |

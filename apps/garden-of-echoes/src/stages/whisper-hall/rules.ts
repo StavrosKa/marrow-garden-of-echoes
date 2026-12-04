@@ -21,20 +21,29 @@ export const DOOR_TARGET_ID = 'hall-door';
 /** The id of the replay target (Req 5.1, 5.6). */
 export const REPLAY_TARGET_ID = 'hall-replay';
 
+/** The id of the stone-arch target, the first step in front of the hall (owner, 2026-12-04). */
+export const ARCH_TARGET_ID = 'hall-arch';
+
+/** In front of the hall: first the arch, then the door handle (owner, 2026-12-04). */
 export interface DoorState {
-  readonly targetId: typeof DOOR_TARGET_ID;
+  readonly phase: 'arch' | 'door';
+  readonly targetId: typeof ARCH_TARGET_ID | typeof DOOR_TARGET_ID;
   readonly done: boolean;
 }
 
-/** The door target, not yet selected. */
+/** The arch target, not yet selected. */
 export function createDoor(): DoorState {
-  return { targetId: DOOR_TARGET_ID, done: false };
+  return { phase: 'arch', targetId: ARCH_TARGET_ID, done: false };
 }
 
-/** The selection of the door target opens the door, once. Any other selection, and a later one, changes nothing (Req 1.5). */
-export function stepDoor(state: DoorState, selectedTargetIds: readonly string[]): { state: DoorState; opened: boolean } {
-  if (state.done || !selectedTargetIds.includes(state.targetId)) return { state, opened: false };
-  return { state: { ...state, done: true }, opened: true };
+/**
+ * Selecting the arch brings the door (`archDone`); selecting the handle then opens the door, once. Any other selection, and a
+ * later one, changes nothing (Req 1.5).
+ */
+export function stepDoor(state: DoorState, selectedTargetIds: readonly string[]): { state: DoorState; opened: boolean; archDone: boolean } {
+  if (state.done || !selectedTargetIds.includes(state.targetId)) return { state, opened: false, archDone: false };
+  if (state.phase === 'arch') return { state: { phase: 'door', targetId: DOOR_TARGET_ID, done: false }, opened: false, archDone: true };
+  return { state: { ...state, done: true }, opened: true, archDone: false };
 }
 
 export type HallEvent =

@@ -30,7 +30,8 @@ export const GARDEN_COPY = {
   },
   help: { offer: 'Want a hint?', continue: 'Continue with help' },
   hall: {
-    door: 'Hold your light on the door.',
+    arch: 'Hold your light on the stone arch.',
+    door: 'Hold your light on the door handle.',
     watch: 'Watch.',
     yourTurn: 'Your turn.',
     replay: 'Listen again.',
@@ -38,7 +39,8 @@ export const GARDEN_COPY = {
     // The accessible names of the keyboard buttons (hall-level Req 14.3). They name the objects by their fixed place, never by the
     // sequence, so a name gives nothing away.
     keys: 'Hall targets',
-    keyDoor: 'The door',
+    keyArch: 'The arch',
+    keyDoor: 'The handle',
     keyEchoFirst: 'First echo',
     keyEchoSecond: 'Second echo',
     keyEchoThird: 'Third echo',

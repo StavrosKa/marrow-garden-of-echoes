@@ -175,9 +175,9 @@ describe('whisper-hall content rules (design 4.2; requirements 5.1, 5.2, 6.1, 8.
 
   it('12: every copy key of the stage exists in GARDEN_COPY, and the lines of the stage have eight words or fewer', () => {
     const keys = copyKeysOf(content);
-    expect(keys).toHaveLength(5);
+    expect(keys).toHaveLength(6);
     expect(keys.filter((key) => !hasCopyKey(key))).toEqual([]);
-    expect(keys).toEqual(['hall.door', 'hall.watch', 'hall.yourTurn', 'hall.mistake', 'hall.replay']);
+    expect(keys).toEqual(['hall.arch', 'hall.door', 'hall.watch', 'hall.yourTurn', 'hall.mistake', 'hall.replay']);
   });
 
   it('6.3: the line due follows the playback, the hint after a mistake, and the turn', () => {

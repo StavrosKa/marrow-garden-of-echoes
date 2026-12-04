@@ -20,7 +20,7 @@ import { createLighting, withCandlesLit, withRoomWarmed } from '../stages/whispe
 import { HALL_TUNING } from '../stages/whisper-hall/tuning';
 import { headScaleOf } from '../session/tuning';
 import { stageHeadScale, requiredLineOf } from './GardenStage';
-import { hallDecorOf } from './hallDecor';
+import { entranceGeometry, hallDecorOf } from './hallDecor';
 import type { LayerItem } from './cameraLayer';
 
 const ASPECT = 16 / 9;
@@ -44,6 +44,15 @@ const pointerOnActive = (state: GardenState): PointerInput[] => {
 };
 
 const atDoor = (): GardenState => stepGarden(env, createGarden(segments), frame({ event: { kind: 'startAt', stage: 'whisper-hall' } })).state;
+
+/** In front of the door after the stone arch: the house, its door and the handle target (owner, 2026-12-04). */
+function pastArch(): GardenState {
+  let state = atDoor();
+  for (let i = 0; i < 4000 && state.stage?.kind === 'hall-door' && state.stage.rule.phase === 'arch'; i++) {
+    state = stepGarden(env, state, frame({ pointers: pointerOnActive(state) })).state;
+  }
+  return state;
+}
 
 function inHall(): GardenState {
   let state = atDoor();
@@ -69,12 +78,16 @@ describe('the head scale of the stage (GardenStage.tsx, hall-level requirement 3
 });
 
 describe('the lines the stage shows in the hall (requirements 1.1, 6.3, 7.1, 12)', () => {
-  it('1.1: the door line shows at the door, and it is a required line', () => {
+  it('1.1: the arch line shows at the door, then the handle line, and both are required lines', () => {
     const state = atDoor();
-    expect(instructionKeyOf(state)).toBe('hall.door');
-    expect(GARDEN_COPY.hall.door).toBe('Hold your light on the door.');
+    expect(instructionKeyOf(state)).toBe('hall.arch');
+    expect(GARDEN_COPY.hall.arch).toBe('Hold your light on the stone arch.');
     // The line is required in front of the door, so the quiet hint never replaces it (Req 15.3) and the player reads it.
-    expect(requiredLineOf(state)).toBe('hall.door');
+    expect(requiredLineOf(state)).toBe('hall.arch');
+    const handle = pastArch();
+    expect(instructionKeyOf(handle)).toBe('hall.door');
+    expect(GARDEN_COPY.hall.door).toBe('Hold your light on the door handle.');
+    expect(requiredLineOf(handle)).toBe('hall.door');
   });
 
   it('6.3: "Watch." shows in the playback, and the line is required while the stage is in play', () => {
@@ -85,9 +98,18 @@ describe('the lines the stage shows in the hall (requirements 1.1, 6.3, 7.1, 12)
 });
 
 describe('the decoration of the hall (hallDecor.ts)', () => {
-  it('2.1: at the door the door in front of the hall is in the picture, shut, and nothing of the hall is', () => {
-    const items = decorOf(atDoor());
-    expect(keys(items)).toEqual(['door-entrance', 'door-entrance-leaf']);
+  it('the handle slot is the handle of the drawn door, and the house stands on the arch at half its width among the far trees', () => {
+    const { house, handle } = entranceGeometry(ASPECT);
+    expect(hall.door.slot.x).toBeCloseTo((handle.x / 100) * ASPECT, 3);
+    expect(hall.door.slot.y).toBeCloseTo(handle.y / 100, 3);
+    expect(house.width).toBe(8);
+    expect((house.left + house.width / 2) / 100 * ASPECT).toBeCloseTo(hall.arch.slot.x, 2);
+  });
+
+  it('2.1: at the arch nothing is drawn; after it the door in front of the hall is in the picture, shut, with the handle ring', () => {
+    expect(keys(decorOf(atDoor()))).toEqual([]);
+    const items = decorOf(pastArch());
+    expect(keys(items)).toEqual(['door-entrance', 'door-entrance-leaf', 'hall-handle']);
     expect(attr(items, 'door-entrance', 'data-open')).toBe('0.00');
     expect(attr(items, 'door-entrance', 'data-door')).toBe('entrance');
   });

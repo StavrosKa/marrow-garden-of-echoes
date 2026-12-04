@@ -23,7 +23,8 @@ const COPY_MAX_WORDS = 8;
 // The Requirement 14 table of garden-level (14.4) has 34 keys. Hall-level removes hall.target and adds the five rows of its
 // Requirement 12 table (five lines, and five more names of the keyboard buttons, Req 14.3), so the garden copy holds exactly
 // these 43 keys. Bloom-garden removes bloom.target and end.card and adds the 18 rows of its design section 9 table: 59 keys.
-const REQUIREMENT_14_ROWS = 59;
+// The arch step in front of the hall (owner, 2026-12-04) adds hall.arch and hall.keyArch: 61 keys.
+const REQUIREMENT_14_ROWS = 61;
 const REMOVED_BY_HALL_LEVEL = ['hall.target'];
 const REMOVED_BY_BLOOM_GARDEN = ['bloom.target', 'end.card'];
 // Strings of gardenMarrowCopy: MarrowCopy has 50 string fields (design 2.11).

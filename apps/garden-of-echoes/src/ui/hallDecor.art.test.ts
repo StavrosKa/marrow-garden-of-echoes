@@ -50,6 +50,15 @@ const pointerOnActive = (state: GardenState): PointerInput[] => {
 
 const atDoor = (): GardenState => stepGarden(env, createGarden(loadSegments(segmentsJson)), frame({ event: { kind: 'startAt', stage: 'whisper-hall' } })).state;
 
+/** In front of the door after the stone arch: the house, its door and the handle target (owner, 2026-12-04). */
+function pastArch(): GardenState {
+  let state = atDoor();
+  for (let i = 0; i < 4000 && state.stage?.kind === 'hall-door' && state.stage.rule.phase === 'arch'; i++) {
+    state = stepGarden(env, state, frame({ pointers: pointerOnActive(state) })).state;
+  }
+  return state;
+}
+
 function inHall(): GardenState {
   let state = atDoor();
   for (let i = 0; i < 4000 && state.stage?.kind !== 'hall'; i++) state = stepGarden(env, state, frame({ pointers: pointerOnActive(state) })).state;
@@ -83,9 +92,12 @@ describe('the hall decoration with the owner art (art-and-theme task 4)', () => 
   });
 
   it('with the door files, the front door is its light, its leaf and its frame, in that order, and the leaf turns on its hinge', () => {
-    loaded.add('hall-door-frame').add('hall-door-leaf');
-    const items = decorOf(atDoor());
-    expect(keys(items)).toEqual(['door-entrance', 'door-entrance-leaf', 'door-entrance-frame']);
+    loaded.add('hall-door-frame').add('hall-door-leaf').add('hall-exterior');
+    // At the arch neither the house nor its door is there; after it, the house stands behind the door and the handle ring over it.
+    expect(keys(decorOf(atDoor()))).toEqual([]);
+    const items = decorOf(pastArch());
+    expect(keys(items)).toEqual(['hall-house', 'door-entrance', 'door-entrance-leaf', 'door-entrance-frame', 'hall-handle']);
+    expect(item(items, 'hall-house')?.style['background-image']).toBe('url("/art/hall-exterior.webp")');
     expect(item(items, 'door-entrance')?.attributes['data-open']).toBe('0.00');
     expect(item(items, 'door-entrance-leaf')?.style['background-image']).toBe('url("/art/hall-door-leaf.webp")');
     expect(item(items, 'door-entrance-leaf')?.style['transform-origin']).toBe('29.3% center');

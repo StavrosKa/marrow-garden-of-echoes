@@ -64,9 +64,9 @@ describe('every profile completes for seed 42 (9.1)', () => {
     RUN_TIMEOUT_MS,
   );
 
-  it('9.1 the stages are played by their rules: the lanterns, the spirit round, the path round, the hall door, the Echo challenge and Bloom are six placements', () => {
+  it('9.1 the stages are played by their rules: the lanterns, the spirit round, the path round, the arch, the door handle, the Echo challenge and Bloom are seven placements', () => {
     const run = runSessionDetailed(baseline, 42, { maxSteps: MAX_STEPS });
-    expect(run.stats.placements).toBe(6);
+    expect(run.stats.placements).toBe(7);
   });
 
   it('9.1 invariant 2: the pause probe fires once in every profile, and the tracking-gaps profile takes a hold and a probe', () => {

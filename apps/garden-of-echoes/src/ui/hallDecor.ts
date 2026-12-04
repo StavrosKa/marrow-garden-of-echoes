@@ -11,6 +11,8 @@ import { drawnTargetsOf, placeholderPointOf, type GardenState } from '../session
 import { spriteSlot } from '../scene/spriteSlot';
 import { artCssOf, artOf } from '../scene/artStore';
 import { ECHO_IMAGE } from '../scene/targetArt';
+import { TARGET_VISUAL_RATIO } from '../scene/sceneSetup';
+import { DOOR_TARGET_ID } from '../stages/whisper-hall/rules';
 import type { EchoMark, WhisperHallContent } from '../stages/whisper-hall/content';
 import { backDoorView, entranceDoorView, type DoorView } from '../stages/whisper-hall/backDoor';
 import { candleLight, warmthLevel, type HallLighting } from '../stages/whisper-hall/lighting';
@@ -79,12 +81,34 @@ interface DoorBox {
   readonly height: number;
 }
 
-/**
- * The door in front of the hall stands in the middle of the screen, at half its first size around the same centre (owner's
- * request, 2026-12-03); the back door stands on the far wall, behind the targets.
- */
-const ENTRANCE_BOX: DoorBox = { left: 45.5, top: 35.5, width: 9, height: 35 };
+/** The back door stands on the far wall, behind the targets. */
 const BACK_BOX: DoorBox = { left: 45, top: 40, width: 10, height: 44 };
+
+/**
+ * The hall in front of the door step (owner, 2026-12-04): once the stone arch is done, the house stands at the arch, at half the
+ * width it had among the far trees (16% of the screen), its foot on the arch's foot; the arch was measured on the screen at the
+ * door's stop. Its door is the owner's door, sized so the leaf's opening covers the house's own door.
+ */
+const HOUSE = { centreX: 49.71, bottom: 93.48, width: 8 } as const;
+/** The house's own door in hall-exterior (0 to 1 of the file), and the handle in hall-door-leaf, measured on the delivered files. */
+const HOUSE_DOOR = { x0: 0.447, y0: 0.598, x1: 0.528, y1: 0.784 } as const;
+const LEAF_HANDLE = { x: 0.633, y: 0.626 } as const;
+/** Width over height of hall-exterior and of the door files (1600 x 937, 907 x 1400). */
+const HOUSE_FILE_RATIO = 1600 / 937;
+const DOOR_FILE_RATIO = 907 / 1400;
+
+/** The house box, the door box and the handle, in play-area percentages, for the play area's aspect. */
+export function entranceGeometry(aspect: number): { house: DoorBox; door: DoorBox; handle: { x: number; y: number } } {
+  const houseHeight = (HOUSE.width * aspect) / HOUSE_FILE_RATIO;
+  const house = { left: HOUSE.centreX - HOUSE.width / 2, top: HOUSE.bottom - houseHeight, width: HOUSE.width, height: houseHeight };
+  const { opening } = DOOR_ART.entrance;
+  const width = ((HOUSE_DOOR.x1 - HOUSE_DOOR.x0) * HOUSE.width) / (opening.x1 - opening.x0);
+  const height = (width * aspect) / DOOR_FILE_RATIO;
+  const centreX = house.left + ((HOUSE_DOOR.x0 + HOUSE_DOOR.x1) / 2) * HOUSE.width;
+  const bottom = house.top + HOUSE_DOOR.y1 * houseHeight;
+  const door = { left: centreX - (width * (opening.x0 + opening.x1)) / 2, top: bottom - opening.y1 * height, width, height };
+  return { house, door, handle: { x: door.left + LEAF_HANDLE.x * width, y: door.top + LEAF_HANDLE.y * height } };
+}
 
 /** The art files of each door, and the opening of its leaf in the file (0 to 1 on each axis, measured on the delivered files). */
 const DOOR_ART = {
@@ -318,7 +342,51 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
     });
   }
 
-  if (entrance.visible) items.push(...doorItems('entrance', ENTRANCE_BOX, entrance, motion, frame.aspect));
+  // While the player holds the stone arch, neither the house nor its door is there yet (owner, 2026-12-04).
+  const atArch = state.session.phase === 'AT_DOOR' && !(state.stage?.kind === 'hall-door' && state.stage.rule.phase === 'door');
+  if (entrance.visible && !atArch) {
+    const geometry = entranceGeometry(frame.aspect);
+    const house = artCssOf('hall-exterior');
+    if (house !== undefined) {
+      const { left, top, width, height } = geometry.house;
+      items.push({
+        key: 'hall-house',
+        attributes: { 'data-house': 'yes', 'aria-hidden': 'true' },
+        style: {
+          position: 'absolute',
+          left: `${left}%`,
+          top: `${top}%`,
+          width: `${width}%`,
+          height: `${height}%`,
+          'pointer-events': 'none',
+          'background-image': house.url,
+          'background-size': '100% 100%',
+          'background-repeat': 'no-repeat',
+        },
+      });
+    }
+    items.push(...doorItems('entrance', geometry.door, entrance, motion, frame.aspect));
+    // The canvas draws the handle's target under these elements, so its ring is drawn again over the door.
+    const handle = drawnTargetsOf(state, frame, state.view.interaction).find((target) => target.id === DOOR_TARGET_ID);
+    if (handle?.centre != null && state.session.phase === 'AT_DOOR') {
+      const side = handle.radius * 2 * TARGET_VISUAL_RATIO;
+      items.push({
+        key: 'hall-handle',
+        attributes: { 'data-handle': 'yes', 'aria-hidden': 'true' },
+        style: {
+          position: 'absolute',
+          left: `${(handle.centre.x / frame.aspect) * PERCENT}%`,
+          top: `${handle.centre.y * PERCENT}%`,
+          width: `${(side * PERCENT) / frame.aspect}%`,
+          height: `${side * PERCENT}%`,
+          transform: 'translate(-50%, -50%)',
+          'pointer-events': 'none',
+          'border-radius': '50%',
+          'box-shadow': `0 0 0 0.3vmin ${cssColour(colourNumber('lanternGlow'))}, 0 0 1.4vmin ${cssColour(colourNumber('lanternGlow'))}`,
+        },
+      });
+    }
+  }
   return items;
 }
 

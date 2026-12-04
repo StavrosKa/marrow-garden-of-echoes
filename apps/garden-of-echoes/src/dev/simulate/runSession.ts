@@ -51,6 +51,7 @@ import {
   drawnTargetsOf,
   placeholderLayerOf,
   placeholderPointOf,
+  doorStepOf,
   stepGarden,
   viewOf,
   type GardenEnv,
@@ -242,7 +243,7 @@ function interactionPoint(slot: { readonly x: number; readonly y: number }): Wor
  * the echo slots, else the forest's interaction layer.
  */
 function layerOf(env: GardenEnv, stage: NonNullable<GardenState['stage']>): LayerRef {
-  if (stage.kind === 'hall-door') return placeholderLayerOf(env.content.hall.door.slot);
+  if (stage.kind === 'hall-door') return placeholderLayerOf(doorStepOf(env.content.hall, stage.rule).slot);
   if (stage.kind === 'hall') return placeholderLayerOf(hallFirstSlot(env));
   if (stage.kind === 'bloom') return stage.area.layer;
   return INTERACTION_LAYER_REF;
@@ -267,7 +268,7 @@ function candidatesOf(
   // Bloom places its controls in the slots that keep clear of the chosen area, so its candidates are not the authored list;
   // its placement checks come with the Bloom profile of task 7.
   if (stage.kind === 'bloom') return null;
-  if (stage.kind === 'hall-door') return { points: [placeholderPointOf(env.content.hall.door.slot)], n: 1, layer };
+  if (stage.kind === 'hall-door') return { points: [placeholderPointOf(doorStepOf(env.content.hall, stage.rule).slot)], n: 1, layer };
   if (stage.kind === 'hall') {
     return { points: env.content.hall.echoes.slots.map(placeholderPointOf), n: env.content.hall.echoes.objects.length + 1, layer };
   }

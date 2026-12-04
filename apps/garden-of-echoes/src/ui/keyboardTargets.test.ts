@@ -15,7 +15,7 @@ import { loadWhisperGlade } from '../stages/whisper-glade/content';
 import whisperGladeJson from '../stages/whisper-glade/content.json';
 import { loadWhisperHall } from '../stages/whisper-hall/content';
 import hallJson from '../stages/whisper-hall/content.json';
-import { DOOR_TARGET_ID } from '../stages/whisper-hall/rules';
+import { ARCH_TARGET_ID, DOOR_TARGET_ID } from '../stages/whisper-hall/rules';
 import { isPressKey, keyPointerOf, keyTargetsOf } from './keyboardTargets';
 
 const ASPECT = 16 / 9;
@@ -40,6 +40,9 @@ function frame(pointers: PointerInput[]): GardenFrame {
 const targetsOf = (state: GardenState) => drawnTargetsOf(state, FRAME, state.view.interaction);
 const atDoor = (): GardenState => stepGarden(env, createGarden(segments), { ...frame([]), event: { kind: 'startAt', stage: 'whisper-hall' } }).state;
 
+/** Holds the key on the arch until the handle is up. */
+const pastArch = (): GardenState => holdUntil(atDoor(), ARCH_TARGET_ID, (next) => next.stage?.kind === 'hall-door' && next.stage.rule.phase === 'door');
+
 /** Holds the key on this target until the stage has changed, or the frames run out. */
 function holdUntil(state: GardenState, id: string, done: (next: GardenState) => boolean, frames = 4000): GardenState {
   let current = state;
@@ -51,27 +54,31 @@ function holdUntil(state: GardenState, id: string, done: (next: GardenState) => 
 }
 
 describe('the keyboard buttons of the hall (keyboardTargets.ts, Req 14.3)', () => {
-  it('at the door there is one button, for the door, and it is active', () => {
+  it('at the door there is one button, for the arch, and after it one for the handle, each active', () => {
     const keys = keyTargetsOfState(atDoor());
-    expect(keys.map((key) => key.id)).toEqual([DOOR_TARGET_ID]);
-    expect(keys[0]?.nameKey).toBe('hall.keyDoor');
+    expect(keys.map((key) => key.id)).toEqual([ARCH_TARGET_ID]);
+    expect(keys[0]?.nameKey).toBe('hall.keyArch');
     expect(keys[0]?.active).toBe(true);
+    const handle = keyTargetsOfState(pastArch());
+    expect(handle.map((key) => key.id)).toEqual([DOOR_TARGET_ID]);
+    expect(handle[0]?.nameKey).toBe('hall.keyDoor');
+    expect(handle[0]?.active).toBe(true);
   });
 
   it('a held key on the door opens it, as a held pointer does, and the hall follows', () => {
-    const state = holdUntil(atDoor(), DOOR_TARGET_ID, (next) => next.stage?.kind === 'hall');
+    const state = holdUntil(pastArch(), DOOR_TARGET_ID, (next) => next.stage?.kind === 'hall');
     expect(state.stage?.kind).toBe('hall');
   });
 
   it('in the hall there are the three echo objects in their fixed order, then the replay target, each with a name from the copy', () => {
-    const state = holdUntil(atDoor(), DOOR_TARGET_ID, (next) => next.stage?.kind === 'hall');
+    const state = holdUntil(pastArch(), DOOR_TARGET_ID, (next) => next.stage?.kind === 'hall');
     const keys = keyTargetsOfState(state);
     expect(keys.map((key) => key.nameKey)).toEqual(['hall.keyEchoFirst', 'hall.keyEchoSecond', 'hall.keyEchoThird', 'hall.replay']);
     for (const key of keys) {
       expect(hasCopyKey(key.nameKey), key.nameKey).toBe(true);
     }
     // The order is the authored place of the objects, so it does not depend on the sequence: two states give the same names.
-    expect(keyTargetsOfState(holdUntil(atDoor(), DOOR_TARGET_ID, (next) => next.stage?.kind === 'hall')).map((key) => key.id)).toEqual(keys.map((key) => key.id));
+    expect(keyTargetsOfState(holdUntil(pastArch(), DOOR_TARGET_ID, (next) => next.stage?.kind === 'hall')).map((key) => key.id)).toEqual(keys.map((key) => key.id));
   });
 
   it('no pointer is given for nothing held, an unknown id, or a target that is not active', () => {

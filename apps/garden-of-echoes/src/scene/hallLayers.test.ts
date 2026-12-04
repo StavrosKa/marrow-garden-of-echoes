@@ -11,7 +11,7 @@ import segmentsJson from '../journeys/segments.json';
 import { createSession, stepSession, type SessionState } from '../session/machine';
 import hallContent from '../stages/whisper-hall/content.json';
 import { HALL_BANDS, HALL_LAYERS } from './hallLayers';
-import { backdropOf, bandsOf, sceneLayersOf, type Backdrop } from './sceneSetup';
+import { backdropOf, bandsOf, DOOR_ZOOM, sceneLayersOf, type Backdrop } from './sceneSetup';
 import { SPRITE_NAMES } from './spriteSlot';
 
 const segments = loadSegments(segmentsJson);
@@ -146,15 +146,23 @@ describe('the hall backdrop (sceneSetup.ts, hall-level requirements 2.3, 10.3)',
     expect(backdropOf(state, 'full', 'lantern')).toBe('lantern');
   });
 
-  it('in front of the hall door the forest has no path (owner, 2026-12-03): the door backdrop is the whisper one without its ground', () => {
+  it('in front of the hall door the forest has no path and no hall (owner, 2026-12-03, 2026-12-04), and its far layers reach the bottom edge', () => {
     const input = { dtMs: TUNING.maxClockStepMs, motion: 'full' as const, suspension: quiet };
     const atDoor = stepSession(createSession(segments), { kind: 'startAt', stage: 'whisper-hall' }, input).state;
     expect(atDoor.phase).toBe('AT_DOOR');
     expect(backdropOf(atDoor, 'full', 'whisper')).toBe('door');
     const whisper = bandsOf('whisper');
     const door = bandsOf('door');
-    expect(whisper['layer-3']?.some((band) => band.name === 'glade2-ground')).toBe(true);
+    const names = (bands: typeof door, id: string) => (bands[id] ?? []).map((band) => band.name);
+    expect(names(whisper, 'layer-3')).toContain('glade2-ground');
     expect(door['layer-3'] ?? []).toEqual([]);
-    for (const layer of Object.keys(whisper).filter((id) => id !== 'layer-3')) expect(door[layer]).toBe(whisper[layer]);
+    expect(names(whisper, 'layer-2')).toContain('hall-exterior');
+    expect(names(door, 'layer-2')).toEqual(names(whisper, 'layer-2').filter((name) => name !== 'hall-exterior'));
+    expect(door['layer-0']).toEqual(whisper['layer-0']);
+    expect(door['layer-4']).toBe(whisper['layer-4']);
+    // The far trees and the fog ended at 0.84 to 0.86 of the height; zoomed from the top centre they reach the bottom edge.
+    for (const band of door['layer-2'] ?? []) expect(band.art.bounds.y1, band.name).toBeGreaterThanOrEqual(0.97);
+    const fartrees = (door['layer-2'] ?? []).find((band) => band.name === 'forest-fartrees-b');
+    expect(fartrees?.art.bounds.y1).toBeCloseTo(0.84 * DOOR_ZOOM, 12);
   });
 });

@@ -6,6 +6,7 @@ import { recallWindowsFor, seedRng } from 'marrow/challenges';
 import { loadWhisperHall } from './content';
 import shipped from './content.json';
 import {
+  ARCH_TARGET_ID,
   createDoor,
   DOOR_TARGET_ID,
   hallCueOf,
@@ -53,8 +54,16 @@ const perfect = (state: HallState): HallInput => {
 };
 
 describe('the door target (rules.ts; hall-level requirement 1.5)', () => {
-  it('selecting the door target opens the door, once', () => {
-    const state = createDoor();
+  it('the arch comes first: the handle does nothing until the arch is selected, and then the handle opens the door, once', () => {
+    const arch = createDoor();
+    expect(arch.targetId).toBe(ARCH_TARGET_ID);
+    expect(stepDoor(arch, [DOOR_TARGET_ID])).toEqual({ state: arch, opened: false, archDone: false });
+    const afterArch = stepDoor(arch, [ARCH_TARGET_ID]);
+    expect(afterArch.archDone).toBe(true);
+    expect(afterArch.opened).toBe(false);
+    expect(afterArch.state).toEqual({ phase: 'door', targetId: DOOR_TARGET_ID, done: false });
+    const state = afterArch.state;
+    expect(stepDoor(state, [ARCH_TARGET_ID]).archDone).toBe(false);
     const result = stepDoor(state, [DOOR_TARGET_ID]);
     expect(result.opened).toBe(true);
     expect(result.state.done).toBe(true);
