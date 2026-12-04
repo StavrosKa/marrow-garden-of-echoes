@@ -98,7 +98,7 @@ describe('the lines the stage shows in the hall (requirements 1.1, 6.3, 7.1, 12)
 });
 
 describe('the decoration of the hall (hallDecor.ts)', () => {
-  it('the handle slot is the handle of the drawn door, and the house stands on the arch at half its width among the far trees', () => {
+  it('the handle slot is the handle of the drawn door, and the house stands on the arch at three times its far-trees width', () => {
     const { house, handle } = entranceGeometry(ASPECT);
     expect(hall.door.slot.x).toBeCloseTo((handle.x / 100) * ASPECT, 3);
     expect(hall.door.slot.y).toBeCloseTo(handle.y / 100, 3);

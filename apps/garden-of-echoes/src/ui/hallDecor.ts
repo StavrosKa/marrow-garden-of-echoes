@@ -92,8 +92,8 @@ interface DoorBox {
 const BACK_BOX: DoorBox = { left: 39.3, top: 11.5, width: 21.2, height: 79, fill: true };
 
 /**
- * The hall in front of the door step (owner, 2026-12-04): once the stone arch is done, the house stands at the arch, at half the
- * width it had among the far trees (16% of the screen), its foot on the arch's foot; the arch was measured on the screen at the
+ * The hall in front of the door step (owner, 2026-12-04): once the stone arch is done, the house stands at the arch, at three times
+ * the width it had among the far trees (48% of the screen), its foot on the arch's foot; the arch was measured on the screen at the
  * door's stop. Its door is the owner's door, sized so the leaf's opening covers the house's own door.
  */
 /**
