@@ -32,7 +32,7 @@ describe('art files (art-and-theme 2)', () => {
     }
   });
 
-  it('the registry names are the 42 names of art-and-motion.md', () => {
+  it('the registry names are the 41 names of art-and-motion.md', () => {
     const steering = readFileSync(path.join(repoRoot, '.kiro', 'steering', 'art-and-motion.md'), 'utf8');
     const section = steering.slice(steering.indexOf('## Art files'), steering.indexOf('**Uncoloured versions'));
     const names = new Set<string>();
