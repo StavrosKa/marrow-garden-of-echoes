@@ -13,6 +13,8 @@ import { hallCuesOf, installHallCueRecorder, settleTurn, visiblePart, type Box }
 const SETTINGS_KEY = 'garden-of-echoes.settings';
 /** The data-target value of the door target of the hall (the id the app gives it), and of the one target of Bloom. */
 const DOOR_TARGET = 'hall-door';
+/** The stone arch, the first target in front of the hall (owner, 2026-12-04); the house and the handle come after it. */
+const ARCH_TARGET = 'hall-arch';
 // The Draw control is the first control of Bloom once the garden threshold has arrived (bloom-garden design section 8.3).
 const BLOOM_TARGET = 'bloom:draw';
 /** The whole hall, from the door to the Bloom target, takes well under this in wall time at Reduced motion. */
@@ -93,10 +95,10 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
     await expect(page.locator('main.garden-stage')).toBeVisible();
     await expect(page.getByText(GARDEN_COPY.label.simulated)).toBeVisible();
 
-    // The session waits in front of the door, and the door target is the one thing that can be selected.
-    const door = page.locator(`[data-target="${DOOR_TARGET}"][data-active="yes"]`);
-    await expect(door).toHaveCount(1);
-    await expect(page.locator('.garden-instruction')).toHaveText(GARDEN_COPY.hall.door);
+    // The session waits in front of the door, and the stone arch is the one thing that can be selected.
+    const arch = page.locator(`[data-target="${ARCH_TARGET}"][data-active="yes"]`);
+    await expect(arch).toHaveCount(1);
+    await expect(page.locator('.garden-instruction')).toHaveText(GARDEN_COPY.hall.arch);
     expect(await page.locator('[data-target][data-active="yes"]').count()).toBe(1);
 
     const seen: string[] = [];
@@ -128,7 +130,7 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
       // The target to hold: the door at the door, the first item of the sequence that is not lit yet on the player's turn, and
       // the Bloom target once it is there.
       let aim: { x: number; y: number } | null = null;
-      const doorMarker = snap.markers.find((marker) => marker.id === DOOR_TARGET);
+      const doorMarker = snap.markers.find((marker) => marker.id === ARCH_TARGET || marker.id === DOOR_TARGET);
       const echoes = snap.markers.filter((marker) => marker.shape === 'echo');
       // The turn has just opened: the pointer stays parked for its first frames, so the last selection's latch clears (hallCues.ts).
       const opening = echoes.length > 0 && !turnOpen;
@@ -170,14 +172,21 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
     expect(cameraRequests, 'camera requests').toBe(0);
   });
 
-  test('the keyboard opens the door: the door button, held with Enter, holds the pointer on the door target (Req 14.3)', async ({ page }) => {
+  test('the keyboard opens the door: the arch button, then the handle button, each held with Enter, holds the pointer on its target (Req 14.3)', async ({ page }) => {
     test.setTimeout(60_000);
     await prepare(page);
     await page.goto('/?start=whisper-hall');
-    const button = page.locator(`button[data-key-target="${DOOR_TARGET}"]`);
-    await expect(button).toHaveCount(1);
-    await expect(button).toHaveAccessibleName('The door');
-    await button.focus();
+    const arch = page.locator(`button[data-key-target="${ARCH_TARGET}"]`);
+    await expect(arch).toHaveCount(1);
+    await expect(arch).toHaveAccessibleName('The arch');
+    await arch.focus();
+    await page.keyboard.down('Enter');
+    await expect.poll(async () => (await snapshot(page)).markers.some((marker) => marker.id === DOOR_TARGET), { timeout: 30_000 }).toBe(true);
+    await page.keyboard.up('Enter');
+    const handle = page.locator(`button[data-key-target="${DOOR_TARGET}"]`);
+    await expect(handle).toHaveCount(1);
+    await expect(handle).toHaveAccessibleName('The handle');
+    await handle.focus();
     await page.keyboard.down('Enter');
     await expect.poll(async () => (await snapshot(page)).stage, { timeout: 30_000 }).toBe('whisper-hall');
     await expect.poll(async () => (await snapshot(page)).phase, { timeout: 30_000 }).not.toBe('AT_DOOR');
@@ -225,7 +234,8 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
 
       // The id of the button to hold: the door at the door, the first remembered item not lit yet on the player's turn.
       let aim = '';
-      if (snap.markers.some((marker) => marker.id === DOOR_TARGET)) aim = DOOR_TARGET;
+      const step = snap.markers.find((marker) => marker.id === ARCH_TARGET || marker.id === DOOR_TARGET);
+      if (step !== undefined) aim = step.id;
       else if (!playback) aim = cues.find((id) => !snap.lit.includes(id) && snap.markers.some((marker) => marker.id === id)) ?? '';
       if (aim !== held) {
         await release();
@@ -233,7 +243,7 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
           await page.locator(`button[data-key-target="${aim}"]`).focus();
           await page.keyboard.down('Enter');
           held = aim;
-          if (aim !== DOOR_TARGET) rounds.entered += 1;
+          if (aim !== ARCH_TARGET && aim !== DOOR_TARGET) rounds.entered += 1;
         }
       }
       await page.waitForTimeout(AIM_INTERVAL_MS);
@@ -245,12 +255,12 @@ test.describe('the hall, from the door to Bloom (hall-level requirements 1, 6, 1
     expect(await page.evaluate(() => (globalThis as unknown as { __cameraRequests: number }).__cameraRequests)).toBe(0);
   });
 
-  test('the door target is the only target before the door is opened, and a pointer away from it leaves the door shut', async ({ page }) => {
+  test('the arch is the only target before the door is opened, and a pointer away from it leaves the door shut', async ({ page }) => {
     test.setTimeout(60_000);
     await prepare(page);
     await page.goto('/?start=whisper-hall');
     await expect(page.locator('main.garden-stage')).toBeVisible();
-    const door = page.locator(`[data-target="${DOOR_TARGET}"][data-active="yes"]`);
+    const door = page.locator(`[data-target="${ARCH_TARGET}"][data-active="yes"]`);
     await expect(door).toHaveCount(1);
     const snap = await snapshot(page);
     const rest = parkOf(snap);
