@@ -89,7 +89,9 @@ const BACK_BOX: DoorBox = { left: 45, top: 40, width: 10, height: 44 };
  * width it had among the far trees (16% of the screen), its foot on the arch's foot; the arch was measured on the screen at the
  * door's stop. Its door is the owner's door, sized so the leaf's opening covers the house's own door.
  */
-const HOUSE = { centreX: 49.71, bottom: 93.48, width: 8 } as const;
+/** The owner's growth of the house (2026-12-04): the house, its door and the handle's ring are drawn this many times larger. */
+const HOUSE_GROWTH = 2;
+const HOUSE = { centreX: 49.71, bottom: 93.48, width: 8 * HOUSE_GROWTH } as const;
 /** The house's own door in hall-exterior (0 to 1 of the file), and the handle in hall-door-leaf, measured on the delivered files. */
 const HOUSE_DOOR = { x0: 0.447, y0: 0.598, x1: 0.528, y1: 0.784 } as const;
 const LEAF_HANDLE = { x: 0.633, y: 0.626 } as const;
@@ -369,7 +371,7 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
     // The canvas draws the handle's target under these elements, so its ring is drawn again over the door.
     const handle = drawnTargetsOf(state, frame, state.view.interaction).find((target) => target.id === DOOR_TARGET_ID);
     if (handle?.centre != null && state.session.phase === 'AT_DOOR') {
-      const side = handle.radius * 2 * TARGET_VISUAL_RATIO;
+      const side = handle.radius * 2 * TARGET_VISUAL_RATIO * HOUSE_GROWTH;
       items.push({
         key: 'hall-handle',
         attributes: { 'data-handle': 'yes', 'aria-hidden': 'true' },
