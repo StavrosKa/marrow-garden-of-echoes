@@ -19,7 +19,7 @@ describe('the stylesheet of the themed Home (art-and-theme Req 5.8)', () => {
     const media = /@media \(prefers-reduced-motion: no-preference\)\s*\{([\s\S]*?\}\s*)\}/.exec(CSS);
     expect(media).not.toBeNull();
     const inside = media?.[1] ?? '';
-    for (const name of ['garden-home-breathe', 'garden-home-drop-in', 'garden-home-rise-in', 'garden-home-bob']) expect(inside).toContain(name);
+    for (const name of ['garden-home-breathe', 'garden-home-drop-in', 'garden-home-rise-in', 'garden-home-tick', 'garden-home-bob']) expect(inside).toContain(name);
     const outside = CSS.replace(media?.[0] ?? '', '');
     expect(outside).not.toMatch(/animation\s*:/);
   });

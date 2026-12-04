@@ -8,7 +8,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../copy';
 import { GARDEN_COPY, LANDING_COPY } from '../copy/garden';
-import { Home, HOME_BACKDROP, HOME_STEPS } from './Home';
+import { Home, HOME_BACKDROP, HOME_STEPS, HOME_TICKER } from './Home';
 
 const noop = (): void => undefined;
 
@@ -44,6 +44,15 @@ describe('the themed Home (art-and-theme Req 5.8)', () => {
       GARDEN_COPY.home.how,
     ]);
     expect(screen.getByRole('button', { name: GARDEN_COPY.home.start }).className).toContain('garden-button--primary');
+  });
+
+  it('5.9: the ticker reads its lines once; the second copy of the loop is hidden from assistive technology', () => {
+    const { container } = render(<Home onStart={noop} onTryWithout={noop} />);
+    const lists = container.querySelectorAll('.garden-home__ticker-list');
+    expect(lists).toHaveLength(2);
+    expect(lists[0]?.getAttribute('aria-hidden')).toBeNull();
+    expect(lists[1]?.getAttribute('aria-hidden')).toBe('true');
+    expect(Array.from(lists[0]?.querySelectorAll('li') ?? []).map((li) => li.textContent)).toEqual([...HOME_TICKER]);
   });
 
   it('5.9: the pills, the teaser still and "How to play" with its three cards in order, then the footer link', () => {
