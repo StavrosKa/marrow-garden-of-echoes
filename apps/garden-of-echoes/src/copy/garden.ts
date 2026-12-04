@@ -89,11 +89,6 @@ export const SCREEN_COPY = {
  * outside GARDEN_COPY; copy.test.ts holds them to the same banned-word and length rules.
  */
 export const LANDING_COPY = {
-  ticker: {
-    camera: 'A camera game you play with your hands',
-    garden: 'Grow a garden that stays',
-    privacy: 'Video never leaves your device',
-  },
   tagline: 'A hand-tracking garden for the browser',
   journey: 'Two levels and a garden of your own',
   eyebrow: 'Play now, free',

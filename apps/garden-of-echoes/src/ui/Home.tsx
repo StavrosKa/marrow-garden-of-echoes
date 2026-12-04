@@ -11,8 +11,7 @@
 // candle-lit panel with the text and the buttons in their keyboard order. The motion is CSS that prefers-reduced-motion turns
 // off.
 //
-// Home as a landing page (art-and-theme Req 5.9, the owner's design "A" of 2026-12-03): a ticker strip above the title, two
-// pills under it, the panel beside a framed still of the Lantern Glade composed from the owner's files, then "How to play"
+// Home as a landing page (art-and-theme Req 5.9, the owner's design "A" of 2026-12-03): two pills above the title, the panel beside a framed still of the Lantern Glade composed from the owner's files, then "How to play"
 // with three cards and a footer. The page scrolls; the backdrop covers the hero only.
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { copy } from '../copy';
@@ -59,30 +58,10 @@ export const HOME_STEPS: readonly { readonly art: ArtName; readonly title: strin
   { art: 'echo-orb', title: LANDING_COPY.how.leanTitle, line: LANDING_COPY.how.lean },
 ];
 
-/** The lines of the ticker, in order (Req 5.9). */
-export const HOME_TICKER: readonly string[] = [
-  LANDING_COPY.ticker.camera,
-  GARDEN_COPY.title.lantern,
-  GARDEN_COPY.title.hall,
-  LANDING_COPY.ticker.garden,
-  LANDING_COPY.ticker.privacy,
-];
-
 /** The style of one image layer: its file once loaded, nothing before (the placeholder colour of its class shows). */
 function layerStyle(name: ArtName): CSSProperties {
   const art = artCssOf(name);
   return art === undefined ? {} : { backgroundImage: art.url };
-}
-
-/** One copy of the ticker's lines. The second copy is hidden from assistive technology, so the list reads once. */
-function TickerList({ hidden }: { readonly hidden: boolean }): ReactElement {
-  return (
-    <ul className="garden-home__ticker-list" aria-hidden={hidden ? 'true' : undefined}>
-      {HOME_TICKER.map((line) => (
-        <li key={line}>{line}</li>
-      ))}
-    </ul>
-  );
 }
 
 export function Home({ onStart, onTryWithout, garden = null, onVisit }: HomeProps): ReactElement {
@@ -103,12 +82,6 @@ export function Home({ onStart, onTryWithout, garden = null, onVisit }: HomeProp
   }, []);
   return (
     <main className="garden-home">
-      <div className="garden-home__ticker">
-        <div className="garden-home__ticker-track">
-          <TickerList hidden={false} />
-          <TickerList hidden />
-        </div>
-      </div>
       <div className="garden-home__hero">
         <div className="garden-home__backdrop" aria-hidden="true">
           {HOME_BACKDROP.map((name) => (
