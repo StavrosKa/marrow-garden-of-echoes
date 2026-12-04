@@ -424,11 +424,6 @@
     animation: garden-home-bob 3s ease-in-out infinite;
   }
 }
-@keyframes garden-home-tick {
-  to {
-    transform: translateX(-50%);
-  }
-}
 @keyframes garden-home-bob {
   50% {
     transform: translateY(-8px) rotate(-3deg);
