@@ -4,7 +4,7 @@ import { copy } from './copy';
 import { isPlaygroundRoute } from './dev/playgroundRoute';
 import { isWorldRoute } from './dev/world/route';
 import { App } from './ui/App';
-import { FullscreenCorner } from './ui/FullscreenButton';
+import { CornerButtons } from './ui/FullscreenButton';
 import { GardenStage } from './ui/GardenStage';
 import { startPlan } from './session/startEntry';
 import { startArtLoading } from './scene/artStore';
@@ -40,7 +40,7 @@ if (isWorldRoute(window.location.search)) {
   rootElement.render(
     <StrictMode>
       <GardenStage stage={plan.stage} />
-      <FullscreenCorner />
+      <CornerButtons />
     </StrictMode>,
   );
 } else {
@@ -49,7 +49,7 @@ if (isWorldRoute(window.location.search)) {
   rootElement.render(
     <StrictMode>
       <App />
-      <FullscreenCorner />
+      <CornerButtons />
     </StrictMode>,
   );
 }

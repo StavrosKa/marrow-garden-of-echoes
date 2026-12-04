@@ -6,7 +6,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCREEN_COPY } from '../copy/garden';
-import { FullscreenButton, FullscreenCorner } from './FullscreenButton';
+import { CornerButtons, FullscreenButton } from './FullscreenButton';
 
 /** Puts a working Fullscreen API on the document, and returns its two calls. */
 function stubFullscreen(): { request: ReturnType<typeof vi.fn>; exit: ReturnType<typeof vi.fn> } {
@@ -64,12 +64,12 @@ describe('FullscreenButton', () => {
   });
 
   it('the corner icon is absent without the API, and with it toggles full screen under the same names', async () => {
-    const absent = render(<FullscreenCorner />);
-    expect(screen.queryByRole('button')).toBeNull();
+    const absent = render(<CornerButtons />);
+    expect(screen.queryByRole('button', { name: SCREEN_COPY.full })).toBeNull();
     absent.unmount();
     const { request, exit } = stubFullscreen();
     const user = userEvent.setup();
-    render(<FullscreenCorner />);
+    render(<CornerButtons />);
     const enter = screen.getByRole('button', { name: SCREEN_COPY.full });
     expect(enter.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     await user.click(enter);
@@ -77,5 +77,15 @@ describe('FullscreenButton', () => {
     await user.click(await screen.findByRole('button', { name: SCREEN_COPY.exitFull }));
     expect(exit).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('button', { name: SCREEN_COPY.full })).toBeTruthy();
+  });
+
+  it('the corner music button is there without the Fullscreen API, starts off, and the player turns it on and off', async () => {
+    const user = userEvent.setup();
+    render(<CornerButtons />);
+    const music = screen.getByRole('button', { name: SCREEN_COPY.music });
+    expect(music.getAttribute('aria-pressed')).toBe('false');
+    // jsdom has no AudioContext, so the load fails and the button turns back off: no sound is never shown as on.
+    await user.click(music);
+    expect(await screen.findByRole('button', { name: SCREEN_COPY.music, pressed: false })).toBeTruthy();
   });
 });

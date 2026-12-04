@@ -82,6 +82,7 @@ export const GARDEN_COPY = {
 export const SCREEN_COPY = {
   full: 'Full screen',
   exitFull: 'Exit full screen',
+  music: 'Music',
 } as const;
 
 /**

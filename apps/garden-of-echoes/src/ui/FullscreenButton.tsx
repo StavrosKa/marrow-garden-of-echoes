@@ -1,9 +1,10 @@
-// The full-screen controls: the text button of Home and Pause, and the small icon button in the bottom-right corner of every
-// screen. Both call the browser's Fullscreen API on the whole page, so the game keeps running as it was: nothing is reloaded
+// The full-screen controls: the text button of Home and Pause, and the small icon buttons (music and full screen) in the
+// bottom-right corner of every screen. Both call the browser's Fullscreen API on the whole page, so the game keeps running as it was: nothing is reloaded
 // or rebuilt, only the window grows. While the page is full screen they read "Exit full screen", because in full screen the
 // browser takes the Escape key for itself and the game never sees it. A browser without the API (an iPhone, for one) gets
-// neither.
+// neither full-screen button (the corner keeps its music button).
 import { useEffect, useState, type ReactElement } from 'react';
+import { createMusicLoop } from '../audio/musicLoop';
 import { SCREEN_COPY } from '../copy/garden';
 import './theme.css';
 import './setup.css';
@@ -58,19 +59,51 @@ function FullscreenIcon({ full }: { readonly full: boolean }): ReactElement {
   );
 }
 
+/** A note (music), struck through while the music is off. Lines only, in the text colour. */
+function MusicIcon({ on }: { readonly on: boolean }): ReactElement {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+      <path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      {on ? null : <path d="M3 3l18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+    </svg>
+  );
+}
+
+/** One loop for the whole page, so it plays on across every screen. Nothing loads before the first turn-on. */
+const music = createMusicLoop(`${import.meta.env.BASE_URL}audio/garden-loop.mp3`, () => new AudioContext());
+
+/** The music toggle. Off on every page load; only the player's click turns it on. */
+function MusicButton(): ReactElement {
+  const [on, setOn] = useState(false);
+  const toggle = (): void => {
+    const next = !on;
+    setOn(next);
+    // A failed load turns the button back off.
+    music.setOn(next).catch(() => setOn(false));
+  };
+  return (
+    <button type="button" className="garden-corner" data-music-corner="" aria-label={SCREEN_COPY.music} aria-pressed={on} title={SCREEN_COPY.music} onClick={toggle}>
+      <MusicIcon on={on} />
+    </button>
+  );
+}
+
 /**
- * The small icon button in the bottom-right corner, drawn once over every screen of the game. It has its own theme root,
- * because it sits outside the screens; setup.css takes that root out of the page flow, so it adds no height.
+ * The small icon buttons in the bottom-right corner, drawn once over every screen of the game: music, then full screen. They
+ * have their own theme root, because they sit outside the screens; setup.css takes that root out of the page flow, so it
+ * adds no height. A browser without the Fullscreen API gets the music button alone.
  */
-export function FullscreenCorner(): ReactElement | null {
+export function CornerButtons(): ReactElement {
   const full = useFullscreen();
-  if (!fullscreenAvailable()) return null;
   const name = full ? SCREEN_COPY.exitFull : SCREEN_COPY.full;
   return (
     <div className="garden-theme garden-corner-root">
-      <button type="button" className="garden-corner" data-fullscreen-corner="" aria-label={name} title={name} onClick={toggleFullscreen}>
-        <FullscreenIcon full={full} />
-      </button>
+      <MusicButton />
+      {fullscreenAvailable() ? (
+        <button type="button" className="garden-corner" data-fullscreen-corner="" aria-label={name} title={name} onClick={toggleFullscreen}>
+          <FullscreenIcon full={full} />
+        </button>
+      ) : null}
     </div>
   );
 }
