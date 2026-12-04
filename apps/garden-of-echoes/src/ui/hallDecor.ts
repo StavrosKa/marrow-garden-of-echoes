@@ -81,8 +81,11 @@ interface DoorBox {
   readonly height: number;
 }
 
-/** The back door stands on the far wall, behind the targets. */
-const BACK_BOX: DoorBox = { left: 45, top: 40, width: 10, height: 44 };
+/**
+ * The back door stands on the far wall, behind the targets, filling the wall's arched window (owner, 2026-12-04): as wide as the
+ * window allows, its foot on the window's sill; its height follows the file's ratio, so the whole door shows.
+ */
+const BACK_BOX: DoorBox = { left: 41.5, top: 13, width: 17, height: 80 };
 
 /**
  * The hall in front of the door step (owner, 2026-12-04): once the stone arch is done, the house stands at the arch, at half the

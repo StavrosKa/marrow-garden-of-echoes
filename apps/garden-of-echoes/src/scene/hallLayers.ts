@@ -49,8 +49,9 @@ export const HALL_BANDS: Readonly<Record<string, readonly LayerBand[]>> = Object
     columnAt('right'),
     {
       name: 'hall-furniture',
-      placeholder: { slot: 'hall-furniture', bounds: { x0: 0.02, y0: 0.74, x1: 0.2, y1: 0.92 } },
-      art: { bounds: { x0: 0, y0: 0.6, x1: 0.3, y1: 0.95 }, fit: 'width', anchor: BOTTOM },
+      // Bottom right, clear of the arch (owner, 2026-12-04).
+      placeholder: { slot: 'hall-furniture', bounds: { x0: 0.8, y0: 0.74, x1: 0.98, y1: 0.92 } },
+      art: { bounds: { x0: 0.7, y0: 0.6, x1: 1, y1: 0.95 }, fit: 'width', anchor: BOTTOM },
     },
   ],
   'layer-4': [
