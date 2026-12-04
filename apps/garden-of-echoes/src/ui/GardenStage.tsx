@@ -731,7 +731,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
 
   const state = gameRef.current;
   const title = titleRef.current;
-  const inRound = state !== null && state.session.phase === 'PLAYING' && (state.stage?.kind === 'whisper' || state.stage?.kind === 'hall');
+  const inRound = state !== null && state.session.phase === 'PLAYING' && (state.stage?.kind === 'lantern' || state.stage?.kind === 'whisper' || state.stage?.kind === 'hall');
   const env = envRef.current;
   const targets = state !== null && env !== null ? drawnTargetsOf(state, env.reach.frame, state.view.interaction) : [];
   // The dwell rings sit at the markers' centres, so they follow the head view the markers follow (Req 17.15).

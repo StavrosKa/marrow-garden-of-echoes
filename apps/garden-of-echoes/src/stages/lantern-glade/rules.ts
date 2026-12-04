@@ -75,10 +75,11 @@ export function lineKey(state: LanternState): string | null {
  * fourth lantern lights the path and completes the stage once. A selection after that, or of another lantern, does
  * nothing. A dtMs that is not finite or is 0 or less adds no time.
  */
-export function stepLanternGlade(state: LanternState, selectedTargetIds: readonly string[], dtMs: number): LanternStep {
+export function stepLanternGlade(state: LanternState, selectedTargetIds: readonly string[], dtMs: number, helpRequested = false): LanternStep {
   const dt = Number.isFinite(dtMs) && dtMs > 0 ? dtMs : 0;
   const aged: LanternState = { ...state, sinceLitMs: Math.min(TUNING.uiMinLightEaseMs, state.sinceLitMs + dt) };
-  if (state.completed || !selectedTargetIds.includes(targetIdOf(state.next))) {
+  // "Continue with help" lights the next lantern and counts it complete (garden-level Req 7.5).
+  if (state.completed || (!helpRequested && !selectedTargetIds.includes(targetIdOf(state.next)))) {
     return { state: aged, completed: false, note: null, patch: null };
   }
   const index = state.next;

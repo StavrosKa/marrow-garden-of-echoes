@@ -953,7 +953,8 @@ export function stepGarden(env: GardenEnv, state: GardenState, frame: GardenFram
   const stage = next.stage;
   if (stage === null || !targetsActive(next.session)) return { state: next, effects };
   if (stage.kind === 'lantern') {
-    const step = stepLanternGlade(stage.rule, selections, frame.sessionDt);
+    const helpRequested = !suspended && frame.helpRequested === true;
+    const step = stepLanternGlade(stage.rule, selections, frame.sessionDt, helpRequested);
     next = { ...next, stage: { ...stage, rule: step.state } };
     if (step.patch !== null && step.note !== null) {
       effects.push({ kind: 'lanternLit', index: step.patch, note: step.note });
