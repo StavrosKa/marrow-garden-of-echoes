@@ -157,12 +157,13 @@ describe('the hall backdrop (sceneSetup.ts, hall-level requirements 2.3, 10.3)',
     expect(names(whisper, 'layer-3')).toContain('glade2-ground');
     expect(door['layer-3'] ?? []).toEqual([]);
     expect(names(whisper, 'layer-2')).toContain('hall-exterior');
-    expect(names(door, 'layer-2')).toEqual(names(whisper, 'layer-2').filter((name) => name !== 'hall-exterior'));
+    // The far trees are drawn in the DOM behind the house (hallDecor.ts), so the canvas door backdrop leaves them out too.
+    expect(names(door, 'layer-2')).toEqual(names(whisper, 'layer-2').filter((name) => name !== 'hall-exterior' && name !== 'forest-fartrees-b'));
     expect(door['layer-0']).toEqual(whisper['layer-0']);
     expect(door['layer-4']).toBe(whisper['layer-4']);
     // The far trees and the fog ended at 0.84 to 0.86 of the height; zoomed from the top centre they reach the bottom edge.
     for (const band of door['layer-2'] ?? []) expect(band.art.bounds.y1, band.name).toBeGreaterThanOrEqual(0.97);
-    const fartrees = (door['layer-2'] ?? []).find((band) => band.name === 'forest-fartrees-b');
-    expect(fartrees?.art.bounds.y1).toBeCloseTo(0.84 * DOOR_ZOOM, 12);
+    // The far trees are drawn in the DOM, behind the house (hallDecor.ts), so the canvas leaves them out of the door backdrop.
+    expect((door['layer-2'] ?? []).find((band) => band.name === 'forest-fartrees-b')).toBeUndefined();
   });
 });

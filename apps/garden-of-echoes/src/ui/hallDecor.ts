@@ -57,6 +57,8 @@ export interface HallDecorInput {
   /** The session time, which the lighting and the flicker run on, so Pause freezes both (Req 8.3). */
   readonly sessionMs: number;
   readonly motion: MotionLevel;
+  /** The backdrop the scene is drawn with this frame; the far trees are drawn here only in the door backdrop. */
+  readonly backdrop?: 'lantern' | 'whisper' | 'door' | 'hall' | 'bloom';
 }
 
 /** A 0xRRGGBB colour as a CSS hex string. */
@@ -99,7 +101,14 @@ const BACK_BOX: DoorBox = { left: 41.5, top: 13, width: 17, height: 80, fill: tr
  * the far-trees size (8%). It was 2 at first, and the owner asked for three times that again, so it is 6 now.
  */
 const HOUSE_GROWTH = 6;
-const HOUSE = { centreX: 49.71, bottom: 93.48, width: 8 * HOUSE_GROWTH } as const;
+/**
+ * The far trees of the door backdrop, in play-area percentages: forest-fartrees-b (3840 x 1281) zoomed by 1 / 0.86 from the top
+ * centre, its width spanning -0.2326..1.1977 of the play area and its foot at 97.67% of the height.
+ */
+const FAR_TREES_BOX = { left: '-23.26%', top: '12.91%', width: '142.6%', height: '84.76%' } as const;
+/** The handle's ring is drawn at this share of its hit diameter, so the target is small on the handle (owner, 2026-12-04). */
+const HANDLE_RING_SHARE = 0.5;
+const HOUSE = { centreX: 49.71, bottom: 99.2, width: 8 * HOUSE_GROWTH } as const;
 /** The house's own door in hall-exterior (0 to 1 of the file), and the handle in hall-door-leaf, measured on the delivered files. */
 const HOUSE_DOOR = { x0: 0.447, y0: 0.598, x1: 0.528, y1: 0.784 } as const;
 const LEAF_HANDLE = { x: 0.633, y: 0.626 } as const;
@@ -243,7 +252,7 @@ function markStyle(mark: EchoMark, colour: string): Record<string, string> {
  * echo objects, and the door in front of the hall. It is empty outside the hall and its two doors.
  */
 export function hallDecorOf(input: HallDecorInput): LayerItem[] {
-  const { state, frame, content, lighting, sessionMs, motion } = input;
+  const { state, frame, content, lighting, sessionMs, motion, backdrop } = input;
   const items: LayerItem[] = [];
   const back = backDoorView(state.session, motion);
   const entrance = entranceDoorView(state.session, motion);
@@ -352,6 +361,25 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
     });
   }
 
+  // The far trees beside the house, drawn here so the house stands in front of them (owner, 2026-12-04). The canvas layers
+  // are all in front of this element, so the house could not be drawn over them there. Their box is the door backdrop's
+  // zoom of forest-fartrees-b: it spans -0.23..1.20 of the width, with its foot at 97.7% of the height.
+  const farTrees = backdrop === 'door' ? artCssOf('forest-fartrees-b') : undefined;
+  if (farTrees !== undefined) {
+    items.push({
+      key: 'door-far-trees',
+      attributes: { 'data-far-trees': 'yes', 'aria-hidden': 'true' },
+      style: {
+        position: 'absolute',
+        ...FAR_TREES_BOX,
+        'pointer-events': 'none',
+        'background-image': farTrees.url,
+        'background-size': '100% 100%',
+        'background-repeat': 'no-repeat',
+      },
+    });
+  }
+
   // While the player holds the stone arch, neither the house nor its door is there yet (owner, 2026-12-04).
   const atArch = state.session.phase === 'AT_DOOR' && !(state.stage?.kind === 'hall-door' && state.stage.rule.phase === 'door');
   if (entrance.visible && !atArch) {
@@ -379,7 +407,7 @@ export function hallDecorOf(input: HallDecorInput): LayerItem[] {
     // The canvas draws the handle's target under these elements, so its ring is drawn again over the door.
     const handle = drawnTargetsOf(state, frame, state.view.interaction).find((target) => target.id === DOOR_TARGET_ID);
     if (handle?.centre != null && state.session.phase === 'AT_DOOR') {
-      const side = handle.radius * 2 * TARGET_VISUAL_RATIO * HOUSE_GROWTH;
+      const side = handle.radius * 2 * TARGET_VISUAL_RATIO * HANDLE_RING_SHARE;
       items.push({
         key: 'hall-handle',
         attributes: { 'data-handle': 'yes', 'aria-hidden': 'true' },

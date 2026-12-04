@@ -566,6 +566,7 @@ export function GardenStage(props: GardenStageProps): ReactElement {
             lighting: lightingRef.current,
             sessionMs: sessionClockRef.current,
             motion: frameInput.motion,
+            backdrop: wanted,
           }),
           ...bloomMarkItems(step.state, env.reach.frame),
         ]);

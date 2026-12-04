@@ -2,7 +2,7 @@
   "version": 2,
   "id": "whisper-hall",
   "arch": { "slot": { "x": 0.884, "y": 0.855, "depth": 29, "anchor": 16 }, "copy": "hall.arch" },
-  "door": { "slot": { "x": 0.8958, "y": 0.7454, "depth": 29, "anchor": 16 }, "copy": "hall.door" },
+  "door": { "slot": { "x": 0.8958, "y": 0.8026, "depth": 29, "anchor": 16 }, "copy": "hall.door" },
   "echoes": {
     "objects": [
       { "stem": "echo-0", "note": "A4", "mark": "ring" },

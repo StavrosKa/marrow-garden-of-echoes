@@ -280,7 +280,8 @@ const zoomBand = (band: LayerBand): LayerBand => ({
 const DOOR_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
   'layer-0': [SKY_BAND],
   'layer-1': [zoomBand(HILLS_BAND)],
-  'layer-2': (WHISPER_BANDS['layer-2'] ?? []).filter((band) => band !== HALL_EXTERIOR_BAND).map(zoomBand),
+  // The far trees are drawn in the DOM, behind the house (hallDecor.ts), so they are left out of the canvas here.
+  'layer-2': (WHISPER_BANDS['layer-2'] ?? []).filter((band) => band !== HALL_EXTERIOR_BAND && band.name !== 'forest-fartrees-b').map(zoomBand),
   'layer-3': [],
   'layer-4': WHISPER_BANDS['layer-4'] ?? [],
 };
