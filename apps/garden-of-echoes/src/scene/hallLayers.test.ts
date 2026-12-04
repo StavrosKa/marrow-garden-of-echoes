@@ -11,7 +11,7 @@ import segmentsJson from '../journeys/segments.json';
 import { createSession, stepSession, type SessionState } from '../session/machine';
 import hallContent from '../stages/whisper-hall/content.json';
 import { HALL_BANDS, HALL_LAYERS } from './hallLayers';
-import { backdropOf, bandsOf, DOOR_ZOOM, sceneLayersOf, type Backdrop } from './sceneSetup';
+import { backdropOf, bandsOf, sceneLayersOf, type Backdrop } from './sceneSetup';
 import { SPRITE_NAMES } from './spriteSlot';
 
 const segments = loadSegments(segmentsJson);
