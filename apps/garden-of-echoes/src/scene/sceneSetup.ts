@@ -161,11 +161,14 @@ function widthFrom(x0: number, x1: number, top: number): ArtPlacement {
   return { bounds: { x0, y0: top, x1, y1: 1 }, fit: 'width', anchor: TOP };
 }
 
-/** A trunk the full height of the screen and a little more, pinned past one screen edge so the head parallax never shows its edge. */
-function trunkAt(side: 'left' | 'right'): ArtPlacement {
+/**
+ * A trunk the full height of the screen and a little more, pinned past one screen edge so the head parallax never shows its
+ * edge. `inset` brings it in from that edge, so a window narrower than the scene still shows part of it.
+ */
+function trunkAt(side: 'left' | 'right', inset = 0): ArtPlacement {
   return side === 'left'
-    ? { bounds: { x0: -0.12, y0: -0.03, x1: 0.5, y1: 1.03 }, fit: 'height', anchor: { x: 0, y: 0.5 } }
-    : { bounds: { x0: 0.5, y0: -0.03, x1: 1.12, y1: 1.03 }, fit: 'height', anchor: { x: 1, y: 0.5 } };
+    ? { bounds: { x0: -0.12 + inset, y0: -0.03, x1: 0.5, y1: 1.03 }, fit: 'height', anchor: { x: 0, y: 0.5 } }
+    : { bounds: { x0: 0.5, y0: -0.03, x1: 1.12 - inset, y1: 1.03 }, fit: 'height', anchor: { x: 1, y: 0.5 } };
 }
 
 /** The sky covers the frame, cut at the sides, with its bottom at the bottom of the frame. */
@@ -252,8 +255,8 @@ const WHISPER_BANDS: Readonly<Record<string, readonly LayerBand[]>> = {
     ...WHISPER_PROPS,
   ],
   'layer-4': [
-    { name: 'glade2-trunk-left', placeholder: { slot: 'glade2-trunk-left', bounds: { x0: 0, y0: 0, x1: 0.1, y1: 1 } }, art: trunkAt('left') },
-    { name: 'glade2-trunk-right', placeholder: { slot: 'glade2-trunk-right', bounds: { x0: 0.9, y0: 0, x1: 1, y1: 1 } }, art: trunkAt('right') },
+    { name: 'glade2-trunk-left', placeholder: { slot: 'glade2-trunk-left', bounds: { x0: 0, y0: 0, x1: 0.1, y1: 1 } }, art: trunkAt('left', 0.06) },
+    { name: 'glade2-trunk-right', placeholder: { slot: 'glade2-trunk-right', bounds: { x0: 0.9, y0: 0, x1: 1, y1: 1 } }, art: trunkAt('right', 0.06) },
     ...CORNER_BANDS,
   ],
 };
