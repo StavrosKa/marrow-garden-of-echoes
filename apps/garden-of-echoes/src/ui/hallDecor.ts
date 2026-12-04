@@ -107,7 +107,7 @@ const HOUSE_GROWTH = 6;
  */
 const FAR_TREES_BOX = { left: '-23.26%', top: '12.91%', width: '142.6%', height: '84.76%' } as const;
 /** The handle's ring is drawn at this share of its hit diameter, so the target is small on the handle (owner, 2026-12-04). */
-const HANDLE_RING_SHARE = 0.5;
+const HANDLE_RING_SHARE = 0.3;
 const HOUSE = { centreX: 49.71, bottom: 99.2, width: 8 * HOUSE_GROWTH } as const;
 /** The house's own door in hall-exterior (0 to 1 of the file), and the handle in hall-door-leaf, measured on the delivered files. */
 const HOUSE_DOOR = { x0: 0.447, y0: 0.598, x1: 0.528, y1: 0.784 } as const;
